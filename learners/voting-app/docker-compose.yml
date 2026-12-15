@@ -1,0 +1,82 @@
+# Docker Voting App: Version 2 as Compose
+# nginx reverse proxy on the host network, path routing to static container IPs.
+#
+#   docker compose up -d
+#   open http://<VM_PUBLIC_IP>/vote/  and  http://<VM_PUBLIC_IP>/result/
+#   docker compose down        # keeps pg_data (votes)
+#   docker compose down -v     # also deletes pg_data
+
+name: voting
+
+services:
+  redis:
+    image: redis:alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - voting_bridge_nw
+
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - voting_bridge_nw
+
+  worker:
+    image: docker/example-voting-app-worker
+    depends_on:
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    networks:
+      - voting_bridge_nw
+
+  vote:
+    image: docker/example-voting-app-vote
+    depends_on:
+      - redis
+    networks:
+      voting_bridge_nw:
+        ipv4_address: 172.30.0.10     # nginx reaches it by IP, so no ports: here
+
+  result:
+    image: docker/example-voting-app-result
+    depends_on:
+      - db
+    networks:
+      voting_bridge_nw:
+        ipv4_address: 172.30.0.11
+
+  proxy:
+    image: nginx:alpine
+    network_mode: host                # listens on the VM's port 80, no Docker DNS
+    volumes:
+      - ./nginx/voting.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - vote
+      - result
+
+networks:
+  voting_bridge_nw:
+    name: voting_bridge_nw            # same name as the docker run version
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24       # required for ipv4_address
+
+volumes:
+  pg_data:
+    name: pg_data                     # reuses the volume from the docker run version
