@@ -1,0 +1,22 @@
+# Init containers run first, one after another, each to completion.
+# wait-for-notify loops until the notify Service answers; it is created in step 11.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: payments-init-demo
+  namespace: payments
+spec:
+  initContainers:
+  - name: wait-for-notify
+    image: busybox:1.36
+    command: ["sh", "-c", "until wget -qO- http://notify:8080/health; do echo waiting for notify; sleep 2; done"]
+  - name: prepare
+    image: busybox:1.36
+    command: ["sh", "-c", "echo preparing config; sleep 3; echo done"]
+  containers:
+  - name: payments
+    image: payments:2.4
+    imagePullPolicy: IfNotPresent
+    env:
+    - name: NOTIFY_URL
+      value: http://notify:8080

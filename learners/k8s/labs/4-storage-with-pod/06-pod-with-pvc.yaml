@@ -1,0 +1,17 @@
+# The Pod only names the claim. It does not know or care where the storage is.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: report-writer
+  namespace: payments
+spec:
+  volumes:
+  - name: reports
+    persistentVolumeClaim:
+      claimName: reports
+  containers:
+  - name: app
+    image: busybox:1.36
+    command: ["sh", "-c", "echo \"report $(date)\" >> /reports/daily.txt; sleep 3600"]
+    volumeMounts:
+    - { name: reports, mountPath: /reports }

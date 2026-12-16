@@ -1,0 +1,10 @@
+# A tag that does not exist anywhere: watch ErrImagePull turn into ImagePullBackOff.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: broken-image
+  namespace: payments
+spec:
+  containers:
+  - name: notify
+    image: notify:9.9

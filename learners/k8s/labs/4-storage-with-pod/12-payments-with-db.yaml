@@ -1,0 +1,54 @@
+# payments, now storing payments in PostgreSQL instead of memory.
+# An init container waits for the database; DB_* come from the Secret.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+  namespace: payments
+  labels:
+    app: payments
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: payments
+  template:
+    metadata:
+      labels:
+        app: payments
+    spec:
+      initContainers:
+      - name: wait-for-db
+        image: busybox:1.36
+        command: ["sh", "-c", "until nc -z payments-db-0.payments-db 5432; do echo waiting for payments-db; sleep 2; done"]
+      containers:
+      - name: payments
+        image: payments:2.4
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+        env:
+        - name: NOTIFY_URL
+          value: http://notify:8080
+        - name: DB_URL
+          value: jdbc:postgresql://payments-db-0.payments-db:5432/payments
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef: { name: payments-db, key: POSTGRES_USER }
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef: { name: payments-db, key: POSTGRES_PASSWORD }
+        startupProbe:
+          httpGet: { path: /actuator/health/liveness, port: http }
+          periodSeconds: 3
+          failureThreshold: 40
+        livenessProbe:
+          httpGet: { path: /health, port: http }
+          periodSeconds: 10
+        readinessProbe:
+          httpGet: { path: /ready, port: http }     # checks the database connection
+          periodSeconds: 5
+        resources:
+          requests: { cpu: 250m, memory: 512Mi }
+          limits: { memory: 768Mi }

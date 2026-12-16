@@ -1,0 +1,16 @@
+# payments, reachable from outside the cluster: NodePort 30080 on every node (until step 11 hands the port to the Ingress controller).
+# The KinD config maps 127.0.0.1:8443 on the VM to port 30080 of the control plane node.
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments
+  namespace: payments
+spec:
+  type: NodePort
+  selector:
+    app: payments
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+    nodePort: 30080

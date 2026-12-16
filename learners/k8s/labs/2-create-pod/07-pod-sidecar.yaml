@@ -1,0 +1,26 @@
+# A sidecar that ships the app's log file. They share an emptyDir volume.
+# The sidecar is a native sidecar: an init container with restartPolicy: Always.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: notify-with-sidecar
+  namespace: payments
+spec:
+  volumes:
+  - name: logs
+    emptyDir: {}
+  initContainers:
+  - name: log-shipper
+    image: busybox:1.36
+    restartPolicy: Always            # native sidecar: starts first, runs alongside, stops last
+    command: ["sh", "-c", "touch /logs/app.log; tail -F /logs/app.log"]
+    volumeMounts:
+    - name: logs
+      mountPath: /logs
+  containers:
+  - name: app
+    image: busybox:1.36
+    command: ["sh", "-c", "i=0; while true; do i=$((i+1)); echo \"SMS $i sent\" >> /logs/app.log; sleep 3; done"]
+    volumeMounts:
+    - name: logs
+      mountPath: /logs

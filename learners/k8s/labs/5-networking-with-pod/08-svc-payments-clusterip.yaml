@@ -1,0 +1,15 @@
+# payments goes back to ClusterIP: from now on, outside traffic reaches it through the Ingress controller,
+# which takes over NodePort 30080 (127.0.0.1:8443 on the VM).
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments
+  namespace: payments
+spec:
+  type: ClusterIP
+  selector:
+    app: payments
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http

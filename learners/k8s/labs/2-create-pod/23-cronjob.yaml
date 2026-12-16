@@ -1,0 +1,20 @@
+# Every minute (so you can watch it): a settlement report. Never two at once; keep the last 3 runs.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: settlement-report
+spec:
+  schedule: "*/1 * * * *"
+  timeZone: Asia/Kolkata
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+          - name: report
+            image: busybox:1.36
+            command: ["sh", "-c", "echo \"settlement report at $(date)\""]

@@ -1,0 +1,14 @@
+# A preview of lab 5: a stable name (notify) in front of the notify Pods,
+# so payments can call http://notify:8080 whichever Pods exist.
+apiVersion: v1
+kind: Service
+metadata:
+  name: notify
+  namespace: payments
+spec:
+  selector:
+    app: notify
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http

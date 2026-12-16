@@ -1,0 +1,23 @@
+# Host-based routing: one entry point (127.0.0.1:8080), the Host header picks the Service.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: payments-hosts
+  namespace: payments
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: payments.lab.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service: { name: payments, port: { number: 8080 } }
+  - host: whoami.lab.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service: { name: whoami, port: { number: 8000 } }

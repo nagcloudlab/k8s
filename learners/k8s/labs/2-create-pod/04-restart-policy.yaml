@@ -1,0 +1,33 @@
+# Three Pods, same failing command, three restart policies. Compare RESTARTS and STATUS.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fail-always
+spec:
+  restartPolicy: Always
+  containers:
+  - name: app
+    image: busybox:1.36
+    command: ["sh", "-c", "echo starting; sleep 3; echo crash; exit 1"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fail-onfailure
+spec:
+  restartPolicy: OnFailure
+  containers:
+  - name: app
+    image: busybox:1.36
+    command: ["sh", "-c", "echo starting; sleep 3; echo crash; exit 1"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fail-never
+spec:
+  restartPolicy: Never
+  containers:
+  - name: app
+    image: busybox:1.36
+    command: ["sh", "-c", "echo starting; sleep 3; echo crash; exit 1"]

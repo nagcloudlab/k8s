@@ -1,0 +1,13 @@
+# Dynamic provisioning: no PV prepared. The default StorageClass (standard, local-path in KinD)
+# creates one when the first Pod using the claim is scheduled (WaitForFirstConsumer).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: notify-data
+  namespace: payments
+spec:
+  storageClassName: local-retain
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 256Mi

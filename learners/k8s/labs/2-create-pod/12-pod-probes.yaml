@@ -1,0 +1,29 @@
+# notify starts slowly (20 s, simulated). The startup probe gives it time;
+# liveness restarts it if it hangs; readiness keeps traffic away while it cannot serve.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: notify-probes
+  namespace: payments
+  labels:
+    app: notify-probes
+spec:
+  containers:
+  - name: notify
+    image: notify:1.0
+    imagePullPolicy: IfNotPresent
+    env:
+    - name: STARTUP_DELAY_SECONDS
+      value: "20"
+    startupProbe:
+      httpGet: { path: /health, port: 8080 }   # 503 until notify has started
+      periodSeconds: 2
+      failureThreshold: 30           # up to 60 s to start
+    livenessProbe:
+      httpGet: { path: /health, port: 8080 }
+      periodSeconds: 5
+      failureThreshold: 3            # stuck for 15 s → restart
+    readinessProbe:
+      httpGet: { path: /ready, port: 8080 }
+      periodSeconds: 3
+      failureThreshold: 1

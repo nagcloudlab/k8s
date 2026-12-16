@@ -1,0 +1,27 @@
+# notify with pod anti-affinity: never two notify Pods on the same node.
+# With 2 workers, the third replica has nowhere to go and stays Pending.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notify-spread
+  namespace: payments
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: notify-spread }
+  template:
+    metadata:
+      labels: { app: notify-spread }
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels: { app: notify-spread }
+            topologyKey: kubernetes.io/hostname
+      containers:
+      - name: notify
+        image: notify:1.0
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests: { cpu: 50m, memory: 32Mi }

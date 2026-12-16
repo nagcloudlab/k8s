@@ -1,0 +1,23 @@
+# A PersistentVolume made by an administrator by hand: 1 GiB on payments-worker's disk.
+# "local" volumes must say which node they live on (nodeAffinity).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-reports
+  labels:
+    purpose: reports
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes: ["ReadWriteOnce"]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: manual
+  local:
+    path: /mnt/reports
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: kubernetes.io/hostname
+          operator: In
+          values: ["payments-worker"]

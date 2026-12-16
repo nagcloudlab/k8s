@@ -1,0 +1,15 @@
+# ClusterIP Service: one virtual IP and one DNS name for all ready whoami Pods.
+# port = what clients call; targetPort = the container port (by name).
+apiVersion: v1
+kind: Service
+metadata:
+  name: whoami
+  namespace: payments
+spec:
+  type: ClusterIP
+  selector:
+    app: whoami
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http

@@ -1,0 +1,21 @@
+# Path-based routing on one host: /who → whoami (it answers on any path), everything else → payments.
+# The longest matching path wins, so /who beats /.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bank-paths
+  namespace: payments
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: bank.lab.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service: { name: payments, port: { number: 8080 } }
+      - path: /who
+        pathType: Prefix
+        backend:
+          service: { name: whoami, port: { number: 8000 } }

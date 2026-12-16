@@ -1,0 +1,17 @@
+# A Job runs Pods until enough of them succeed. 6 completions, 2 at a time.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: settle-batches
+spec:
+  completions: 6
+  parallelism: 2
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: settle
+        image: busybox:1.36
+        command: ["sh", "-c", "echo settling batch on $(hostname); sleep 5; echo done"]

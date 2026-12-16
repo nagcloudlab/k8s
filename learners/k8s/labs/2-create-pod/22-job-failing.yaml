@@ -1,0 +1,14 @@
+# A Job that always fails: watch backoffLimit stop the retries.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: always-fails
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: fail
+        image: busybox:1.36
+        command: ["sh", "-c", "echo trying; exit 1"]

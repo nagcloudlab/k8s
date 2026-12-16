@@ -1,0 +1,9 @@
+# Our own StorageClass: same provisioner as KinD's default, but Retain keeps the data
+# (and the PV) after the claim is deleted.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: local-retain
+provisioner: rancher.io/local-path
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer

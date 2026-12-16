@@ -1,0 +1,15 @@
+# A claim: "I need 500Mi, ReadWriteOnce, class manual". It binds to pv-reports (1Gi is big enough).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reports
+  namespace: payments
+spec:
+  storageClassName: manual
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 500Mi
+  selector:
+    matchLabels:
+      purpose: reports

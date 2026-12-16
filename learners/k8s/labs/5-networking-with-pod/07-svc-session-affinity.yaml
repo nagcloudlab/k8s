@@ -1,0 +1,13 @@
+# Same whoami Pods, but each client IP sticks to one Pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: whoami-sticky
+  namespace: payments
+spec:
+  selector:
+    app: whoami
+  sessionAffinity: ClientIP
+  ports:
+  - port: 8000
+    targetPort: http

@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: notify-data-user
+  namespace: payments
+spec:
+  volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: notify-data
+  containers:
+  - name: app
+    image: busybox:1.36
+    command: ["sh", "-c", "echo \"sms log started $(date)\" >> /data/sms.log; sleep 3600"]
+    volumeMounts:
+    - { name: data, mountPath: /data }

@@ -1,0 +1,17 @@
+# Requests reserve, limits cap. This Pod is Burstable.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: notify-resources
+  namespace: payments
+spec:
+  containers:
+  - name: notify
+    image: notify:1.0
+    imagePullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 100m
+        memory: 64Mi
+      limits:
+        memory: 128Mi

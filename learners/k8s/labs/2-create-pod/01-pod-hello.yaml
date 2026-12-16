@@ -1,0 +1,13 @@
+# The smallest useful Pod: one container, one image.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hello
+  labels:
+    app: hello
+spec:
+  containers:
+  - name: hello
+    image: nginx:1.27-alpine
+    ports:
+    - containerPort: 80

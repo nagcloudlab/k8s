@@ -1,0 +1,10 @@
+# ExternalName: a cluster DNS name that is an alias (CNAME) for a name outside the cluster.
+# notify could call http://sms-gateway instead of a hard-coded vendor host.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sms-gateway
+  namespace: payments
+spec:
+  type: ExternalName
+  externalName: example.com

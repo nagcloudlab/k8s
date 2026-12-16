@@ -1,0 +1,11 @@
+# A PodDisruptionBudget: during voluntary disruptions (drain), keep at least 2 notify Pods available.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notify
+  namespace: payments
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: notify

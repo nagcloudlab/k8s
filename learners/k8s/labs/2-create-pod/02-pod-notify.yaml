@@ -1,0 +1,17 @@
+# notify as a bare Pod: our own image, loaded into the nodes with kind load.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: notify
+  namespace: payments
+  labels:
+    app: notify
+    tier: backend
+spec:
+  containers:
+  - name: notify
+    image: notify:1.0
+    imagePullPolicy: IfNotPresent   # never try Docker Hub for a local image
+    ports:
+    - name: http
+      containerPort: 8080

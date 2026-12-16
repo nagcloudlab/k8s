@@ -1,0 +1,14 @@
+# Plain settings for notify. Two styles of key: env-style values and a whole file.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: notify-config
+  namespace: payments
+data:
+  LOG_LEVEL: info
+  SMS_GATEWAY_URL: https://sms.bank.example
+  config.yaml: |
+    sender: PAYBANK
+    templates:
+      paid: "Payment of {amount} received"
+      failed: "Payment of {amount} failed"

@@ -1,0 +1,14 @@
+# The lab cluster (the same file as on the slide in K8s Deck 1): one control plane, two workers.
+# One port on your VM reaches the cluster: 127.0.0.1:8443 -> NodePort 30080.
+# Lab 5 uses it: first for payments directly, then for the Ingress controller.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: payments
+nodes:
+- role: control-plane
+  extraPortMappings:
+  - containerPort: 30080
+    hostPort: 8443
+    listenAddress: "127.0.0.1"
+- role: worker
+- role: worker

@@ -1,0 +1,13 @@
+# A toolbox Pod for the whole lab: curl, dig, nslookup, ip, ss, tcpdump.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: netshoot
+  namespace: payments
+  labels:
+    app: netshoot
+spec:
+  containers:
+  - name: netshoot
+    image: nicolaka/netshoot:v0.13
+    command: ["sleep", "infinity"]

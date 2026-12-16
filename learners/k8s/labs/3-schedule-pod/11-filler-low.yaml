@@ -1,0 +1,29 @@
+# Low-priority filler: 2 Pods that request most of each worker's CPU.
+# Set the CPU in step 8 from what your nodes have free (see the step).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: filler
+  namespace: payments
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: filler }
+  template:
+    metadata:
+      labels: { app: filler }
+    spec:
+      priorityClassName: batch-low
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels: { app: filler }
+            topologyKey: kubernetes.io/hostname
+      containers:
+      - name: filler
+        image: busybox:1.36
+        command: ["sleep", "infinity"]
+        resources:
+          requests:
+            cpu: "CPU_PER_WORKER"

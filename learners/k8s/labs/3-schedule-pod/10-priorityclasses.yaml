@@ -1,0 +1,15 @@
+# Two priority levels. When the cluster is full, a high-priority Pod may evict (preempt) low-priority ones.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: payments-critical
+value: 100000
+description: "The payments path: payments and notify."
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: batch-low
+value: 100
+preemptionPolicy: Never            # low-priority Pods never evict others
+description: "Reports and batch work: can wait."

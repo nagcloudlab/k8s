@@ -1,0 +1,41 @@
+# notify reads its configuration three ways: all keys as env, one Secret key as env, one key as a file.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: notify-config-demo
+  namespace: payments
+  labels:
+    app: notify-config-demo
+spec:
+  volumes:
+  - name: config
+    configMap:
+      name: notify-config
+      items:
+      - key: config.yaml
+        path: config.yaml
+  containers:
+  - name: notify
+    image: notify:1.0
+    imagePullPolicy: IfNotPresent
+    envFrom:
+    - configMapRef:
+        name: notify-config          # LOG_LEVEL and SMS_GATEWAY_URL become variables
+    env:
+    - name: SMS_API_KEY
+      valueFrom:
+        secretKeyRef:
+          name: notify-secret
+          key: SMS_API_KEY
+    - name: POD_NAME                 # the Downward API: facts about the Pod itself
+      valueFrom:
+        fieldRef:
+          fieldPath: metadata.name
+    - name: NODE_NAME
+      valueFrom:
+        fieldRef:
+          fieldPath: spec.nodeName
+    volumeMounts:
+    - name: config
+      mountPath: /etc/notify         # the file appears as /etc/notify/config.yaml
+      readOnly: true

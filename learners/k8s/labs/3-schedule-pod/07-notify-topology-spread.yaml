@@ -1,0 +1,33 @@
+# Topology spread: keep notify balanced across zones (at most 1 apart), and across nodes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notify-zones
+  namespace: payments
+spec:
+  replicas: 4
+  selector:
+    matchLabels: { app: notify-zones }
+  template:
+    metadata:
+      labels: { app: notify-zones }
+    spec:
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: zone
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels: { app: notify-zones }
+        matchLabelKeys: [pod-template-hash]   # count only Pods of the current version during rollouts
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels: { app: notify-zones }
+        matchLabelKeys: [pod-template-hash]   # count only Pods of the current version during rollouts
+      containers:
+      - name: notify
+        image: notify:1.0
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests: { cpu: 50m, memory: 32Mi }

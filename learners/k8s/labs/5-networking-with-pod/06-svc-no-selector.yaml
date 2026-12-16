@@ -1,0 +1,27 @@
+# A Service with no selector, plus an EndpointSlice written by hand:
+# a cluster name for something outside Kubernetes (here: an IP you choose in step 9).
+apiVersion: v1
+kind: Service
+metadata:
+  name: legacy-core
+  namespace: payments
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: legacy-core-1
+  namespace: payments
+  labels:
+    kubernetes.io/service-name: legacy-core   # links the slice to the Service
+addressType: IPv4
+ports:
+- name: http
+  port: 80
+  protocol: TCP
+endpoints:
+- addresses: ["LEGACY_IP"]

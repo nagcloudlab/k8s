@@ -1,0 +1,55 @@
+# notify, done properly: everything from steps 2–14 inside a Deployment's Pod template.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notify
+  namespace: payments
+  labels:
+    app: notify
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  minReadySeconds: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: notify
+  template:
+    metadata:
+      labels:
+        app: notify
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+      - name: notify
+        image: notify:1.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: notify-config
+        env:
+        - name: SMS_API_KEY
+          valueFrom:
+            secretKeyRef: { name: notify-secret, key: SMS_API_KEY }
+        - name: STARTUP_DELAY_SECONDS
+          value: "5"
+        startupProbe:
+          httpGet: { path: /health, port: http }
+          periodSeconds: 2
+          failureThreshold: 30
+        livenessProbe:
+          httpGet: { path: /health, port: http }
+          periodSeconds: 10
+        readinessProbe:
+          httpGet: { path: /ready, port: http }
+          periodSeconds: 3
+        resources:
+          requests: { cpu: 100m, memory: 128Mi }
+          limits: { memory: 256Mi }

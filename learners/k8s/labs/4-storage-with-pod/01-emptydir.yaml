@@ -1,0 +1,20 @@
+# emptyDir: a scratch folder created with the Pod, shared by its containers, deleted with the Pod.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scratch
+spec:
+  volumes:
+  - name: work
+    emptyDir: {}
+  containers:
+  - name: writer
+    image: busybox:1.36
+    command: ["sh", "-c", "while true; do date >> /work/times.txt; sleep 5; done"]
+    volumeMounts:
+    - { name: work, mountPath: /work }
+  - name: reader
+    image: busybox:1.36
+    command: ["sh", "-c", "sleep 3600"]
+    volumeMounts:
+    - { name: work, mountPath: /data, readOnly: true }
