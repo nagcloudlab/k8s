@@ -1,12 +1,12 @@
 # notify with pod anti-affinity: never two notify Pods on the same node.
-# With 2 workers, the third replica has nowhere to go and stays Pending.
+# With 3 workers, the fourth replica has nowhere to go and stays Pending.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: notify-spread
   namespace: payments
 spec:
-  replicas: 3
+  replicas: 4
   selector:
     matchLabels: { app: notify-spread }
   template:

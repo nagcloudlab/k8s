@@ -1,16 +1,16 @@
 # Lab 1 · Create a cluster with KinD
 
-Goal: a three-node Kubernetes cluster on your laptop, every part of the architecture found inside it, and the first workload healing itself.
+Goal: a four-node Kubernetes cluster (one control plane, three workers) on your VM, every part of the architecture found inside it, and a node failure seen from the cluster. No Pods of our own yet: lab 2 builds the images and starts the first workloads.
 
 Builds on: Docker Decks 1–6. Next: [Lab 2 · Create Pods and workloads](../2-create-pod/lab.md).
 
-Time: about 60 minutes.
+Time: about 45 minutes.
 
 ---
 
 ## 0 · What you need (Ubuntu VM)
 
-- An Ubuntu 22.04 or 24.04 VM with at least 4 vCPUs and 8 GB RAM (lab 4 runs PostgreSQL and two JVMs), and 20 GB free disk.
+- An Ubuntu 22.04 or 24.04 VM with at least 4 vCPUs and 8 GB RAM (four KinD nodes; lab 4 runs PostgreSQL and two JVMs), and 20 GB free disk.
 - Docker Engine (section 0.1) and `kind` and `kubectl` (section 0.2).
 - Raised inotify limits and a free port 8443 (section 0.3).
 
@@ -100,8 +100,7 @@ printf 'fs.inotify.max_user_watches=524288\nfs.inotify.max_user_instances=512\n'
 sudo ss -ltnp | grep ':8443' || echo "port free"
 ```
 
-- The two lab apps are in [`learners/k8s/apps`](../../apps): `notify` (Node) and `payments` (Spring Boot). Both are built inside Docker, so you need no Java or Node on the VM.
-- Run every command from the folder of the lab you are in (`learners/k8s/labs/1-create-cluster` here), unless the step says otherwise.
+- Run every command from the folder of the lab you are in (`learner/k8s/labs/1-create-cluster` here), unless the step says otherwise.
 
 ---
 
@@ -170,7 +169,7 @@ kind delete cluster --name sandbox
 
 ## 3 · The payments cluster, from a file
 
-- Read [`kind.yaml`](kind.yaml): one control plane, two workers, and one published port (127.0.0.1:8443 → NodePort 30080) for lab 5. It is the file from the slide.
+- Read [`kind.yaml`](kind.yaml): one control plane, three workers, and one published port (127.0.0.1:8443 → NodePort 30080) for lab 5. It is the file from the slide.
 
 ```bash
 cat kind.yaml
@@ -182,7 +181,7 @@ cat kind.yaml
 kind create cluster --config kind.yaml
 ```
 
-- Three nodes. Workers show `ROLES <none>`: they simply carry no role label.
+- Four nodes. Workers show `ROLES <none>`: they simply carry no role label.
 
 ```bash
 kubectl get nodes
@@ -222,7 +221,14 @@ kubectl config view --minify
 kubectl config get-contexts
 ```
 
-- Make `payments` the default namespace of this context, so you can drop `-n payments` later. (The namespace is created in step 8.)
+- Create a namespace for the payments stack. It stays empty until lab 2.
+
+```bash
+kubectl create namespace payments
+kubectl get namespaces
+```
+
+- Make `payments` the default namespace of this context, so you can drop `-n payments` later.
 
 ```bash
 kubectl config set-context --current --namespace=payments
@@ -333,85 +339,13 @@ kubectl get --raw /apis/apps/v1 | head -c 300; echo
 
 ---
 
-## 7 · Build the lab images and load them into the nodes
+## 7 · Lose a whole node
 
-- Build notify 1.0 and 1.1 (same code, different version label), from the repository root.
-
-```bash
-docker build -t notify:1.0 --build-arg APP_VERSION=1.0 ../../apps/notify
-docker build -t notify:1.1 --build-arg APP_VERSION=1.1 ../../apps/notify
-```
-
-- Build payments 2.4 and 2.5. The first build downloads Maven dependencies: a few minutes.
+- First make sure every node is `Ready`.
 
 ```bash
-docker build -t payments:2.4 --build-arg APP_VERSION=2.4 ../../apps/payments
-docker build -t payments:2.5 --build-arg APP_VERSION=2.5 ../../apps/payments
+kubectl get nodes
 ```
-
-- The nodes cannot see your laptop's images. `kind load` copies them into every node's containerd.
-
-```bash
-kind load docker-image notify:1.0 notify:1.1 payments:2.4 payments:2.5 --name payments
-```
-
-- Check one node.
-
-```bash
-docker exec payments-worker crictl images | grep -E "notify|payments"
-```
-
----
-
-## 8 · First workload: watch it heal
-
-- A namespace for the payments stack.
-
-```bash
-kubectl create namespace payments
-```
-
-- Three copies of notify, the imperative way (just for today: from lab 2 on, files).
-
-```bash
-kubectl create deployment notify --image=notify:1.0 --replicas=3 -n payments
-```
-
-- Three Pods spread over the two workers, each with its own Pod IP (10.244.x.x).
-
-```bash
-kubectl get pods -n payments -o wide
-```
-
-- One command made three kinds of objects: Deployment → ReplicaSet → Pods.
-
-```bash
-kubectl get deploy,rs,pods -n payments
-```
-
-- Open a second terminal and keep this watch running.
-
-```bash
-kubectl get pods -n payments -o wide -w
-```
-
-- In the first terminal, delete one Pod (use a real name from the list).
-
-```bash
-kubectl delete pod -n payments <one-notify-pod-name>
-```
-
-- In the watch: the Pod terminates and a new one with a new name appears within seconds. You deleted a Pod, not the wish for three.
-
-- The story, recorded as events: controller, scheduler, kubelet.
-
-```bash
-kubectl get events -n payments --sort-by=.lastTimestamp
-```
-
----
-
-## 9 · Lose a whole node
 
 - Stop the container that is `payments-worker2`: to Kubernetes, the machine has lost power.
 
@@ -419,16 +353,22 @@ kubectl get events -n payments --sort-by=.lastTimestamp
 docker stop payments-worker2
 ```
 
-- Within about a minute the node turns `NotReady`.
+- Within about a minute the node turns `NotReady`: the kubelet stopped reporting, and the node controller in kube-controller-manager noticed.
 
 ```bash
 kubectl get nodes -w
 ```
 
-- Its Pods still show for a while. After about 5 minutes (the default toleration for unreachable nodes) they are replaced on `payments-worker`.
+- The node controller also put two `node.kubernetes.io/unreachable` taints on it: `NoSchedule` (nothing new goes there) and `NoExecute` (Pods there are evicted after their toleration runs out, 5 minutes by default).
 
 ```bash
-kubectl get pods -n payments -o wide -w
+kubectl describe node payments-worker2 | grep -A3 Taints
+```
+
+- The system Pods of that node (kube-proxy, kindnet) still show as Running: the API server only knows the last report. In lab 2 (E4) you do this again with notify running and watch its Pods move.
+
+```bash
+kubectl get pods -n kube-system -o wide | grep worker2
 ```
 
 - Bring the node back.
@@ -437,31 +377,32 @@ kubectl get pods -n payments -o wide -w
 docker start payments-worker2
 ```
 
-- It returns to `Ready`. Running Pods are **not** moved back: the scheduler only places new Pods.
+- It returns to `Ready` and the taints are removed.
 
 ```bash
 kubectl get nodes
-kubectl get pods -n payments -o wide
+kubectl describe node payments-worker2 | grep -A3 Taints
 ```
 
 ---
 
-## 10 · Keep the cluster
+## 8 · Keep the cluster
 
-- Keep the `payments` cluster **and** the notify Deployment: in lab 2 you replace this imperative Deployment with a file.
+- Keep the `payments` cluster and the `payments` namespace: lab 2 starts from them.
 - Only if you ever need to start over:
 
 ```bash
 kind delete cluster --name payments
 kind create cluster --config kind.yaml
-kind load docker-image notify:1.0 notify:1.1 payments:2.4 payments:2.5 --name payments
+kubectl create namespace payments
+kubectl config set-context --current --namespace=payments
 ```
 
 ---
 
 ## Checkpoint
 
-- Which component created the replacement Pod in step 8, and which one chose its node?
-- Why did the Pods of the stopped node take about five minutes to be replaced?
 - Where do the control plane Pods come from, if not from the scheduler?
-- Why did the Pod need `kind load` when `docker images` already listed notify:1.0?
+- Which component noticed that `payments-worker2` was gone, and what did it change on the node?
+- Why did the API server still list Running Pods on a stopped node?
+- What does `--namespace=payments` in your context change, and what does it not change?

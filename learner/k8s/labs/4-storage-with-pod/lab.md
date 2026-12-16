@@ -16,7 +16,7 @@ Time: about 90 minutes.
 ## Before you start
 
 ```bash
-cd learners/k8s/labs/4-storage-with-pod
+cd learner/k8s/labs/4-storage-with-pod
 kubectl get deploy,cm,secret -n payments
 ```
 

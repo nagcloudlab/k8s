@@ -1,12 +1,12 @@
-# Low-priority filler: 2 Pods that request most of each worker's CPU.
-# Set the CPU in step 8 from what your nodes have free (see the step).
+# Low-priority filler: 3 Pods, one per worker, that request most of each worker's CPU.
+# Set the CPU in step 10 from what your nodes have free (see the step).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: filler
   namespace: payments
 spec:
-  replicas: 2
+  replicas: 3
   selector:
     matchLabels: { app: filler }
   template:

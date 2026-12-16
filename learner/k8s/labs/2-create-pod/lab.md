@@ -2,9 +2,9 @@
 
 Goal: write Pods by hand and learn everything that goes inside one. Then let workloads own them: ReplicaSet, Deployment (rollouts and rollback), DaemonSet, Job, CronJob.
 
-Builds on: [Lab 1](../1-create-cluster/lab.md) (cluster `payments`, images loaded, namespace `payments`, default namespace set). Next: [Lab 3 · Scheduling](../3-schedule-pod/lab.md).
+Builds on: [Lab 1](../1-create-cluster/lab.md) (cluster `payments`, namespace `payments`, default namespace set). This lab starts by building our two images. Next: [Lab 3 · Scheduling](../3-schedule-pod/lab.md).
 
-Time: about 2.5 hours. Parts A–C go with the first half of Deck 2, parts D–F with the second half.
+Time: about 3 hours. Step 0 and parts A–C go with the first half of Deck 2, parts D–F with the second half.
 
 Files are numbered in the order you use them.
 
@@ -15,7 +15,7 @@ Files are numbered in the order you use them.
 - Work in this folder.
 
 ```bash
-cd learners/k8s/labs/2-create-pod
+cd learner/k8s/labs/2-create-pod
 ```
 
 - Check the cluster and the default namespace (`payments`).
@@ -25,19 +25,50 @@ kubectl get nodes
 kubectl config view --minify -o jsonpath='{..namespace}'; echo
 ```
 
-- notify from lab 1 (made with `kubectl create deployment`) should still be running. You replace it with a file in Part E. Its three Pods also carry `app=notify`, so label filters below show them too.
+- The `payments` namespace exists and is still empty.
 
 ```bash
-kubectl get deploy notify
+kubectl get all
 ```
 
-- Check that the lab images are on the nodes. If not, run step 7 of lab 1 again.
+- Keep a second terminal open for watches. Most steps say what to watch.
+
+---
+
+## 0 · Build the lab images and load them into the nodes
+
+- The two lab apps are in [`learner/k8s/apps`](../../apps): `notify` (Node) and `payments` (Spring Boot). Both are built inside Docker, so you need no Java or Node on the VM.
+- Build notify 1.0 and 1.1 from this folder: same code, a different version label. You roll from 1.0 to 1.1 in Part F.
+
+```bash
+docker build -t notify:1.0 --build-arg APP_VERSION=1.0 ../../apps/notify
+docker build -t notify:1.1 --build-arg APP_VERSION=1.1 ../../apps/notify
+```
+
+- Build payments 2.4 and 2.5. The first build downloads Maven dependencies: a few minutes.
+
+```bash
+docker build -t payments:2.4 --build-arg APP_VERSION=2.4 ../../apps/payments
+docker build -t payments:2.5 --build-arg APP_VERSION=2.5 ../../apps/payments
+```
+
+- The images are in the VM's Docker.
+
+```bash
+docker images | grep -E "notify|payments"
+```
+
+- The nodes cannot see them: each node has its own containerd. `kind load` copies the images into every node.
+
+```bash
+kind load docker-image notify:1.0 notify:1.1 payments:2.4 payments:2.5 --name payments
+```
+
+- Check one node.
 
 ```bash
 docker exec payments-worker crictl images | grep -E "notify|payments"
 ```
-
-- Keep a second terminal open for watches. Most steps say what to watch.
 
 ---
 
@@ -661,9 +692,6 @@ kubectl delete -f 16-replicaset.yaml -n default
 
 - Read [`17-deployment-notify.yaml`](17-deployment-notify.yaml): replicas, strategy, selector, and a Pod template with config, probes and resources.
 - `notify-config`, `notify-secret` and the `notify` Service are already there from Part C.
-- A Deployment called notify already exists (lab 1). apply takes it over and says `configured`, not `created`.
-  - It warns once about a missing `last-applied-configuration` annotation, because the old one was made with create.
-  - The change of template rolls the old Pods into new ones.
 
 ```bash
 kubectl apply -f 17-deployment-notify.yaml
@@ -747,6 +775,38 @@ kubectl get pods -l app=notify -w
 ```
 
 - New Pods appear at once; READY follows as each one passes its probes.
+
+- Now lose a whole node. Note which node each notify Pod is on.
+
+```bash
+kubectl get pods -l app=notify -o wide
+```
+
+- Stop the node container `payments-worker2`: to Kubernetes, the machine has lost power.
+
+```bash
+docker stop payments-worker2
+```
+
+- Within about a minute the node turns `NotReady`.
+
+```bash
+kubectl get nodes -w
+```
+
+- Its notify Pods still show as Running for a while. After about 5 minutes (the default toleration for unreachable nodes) they turn `Terminating` and replacements start on the other workers.
+
+```bash
+kubectl get pods -l app=notify -o wide -w
+```
+
+- Bring the node back. It returns to `Ready`, but running Pods are **not** moved back: the scheduler only places new Pods.
+
+```bash
+docker start payments-worker2
+kubectl get nodes
+kubectl get pods -l app=notify -o wide
+```
 
 ---
 
@@ -870,7 +930,7 @@ kubectl apply -f 17-deployment-notify.yaml
 kubectl apply -f 20-daemonset.yaml -n default
 ```
 
-- One Pod per node, three nodes.
+- One Pod per node, four nodes.
 
 ```bash
 kubectl get ds,pods -n default -l app=node-agent -o wide
@@ -968,5 +1028,7 @@ kubectl get all -n payments
 - In C4, why did the mounted file change but `LOG_LEVEL` did not?
 - In C5, which probe failing made RESTARTS go up, and which made READY go to 0/1?
 - Why did changing the image of the ReplicaSet in D2 not change the running Pods?
+- In E4, why did the Pods of the stopped node take about five minutes to be replaced, and why did they not move back?
+- Why did notify need `kind load` when `docker images` already listed notify:1.0?
 - In F2, which two settings kept users safe from notify:9.9?
 - Pick the workload: a log agent on every node; a nightly report; a database migration before a release; the notify API.

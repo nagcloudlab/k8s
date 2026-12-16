@@ -18,7 +18,7 @@ Time: about 90 minutes.
 ## Before you start
 
 ```bash
-cd learners/k8s/labs/3-schedule-pod
+cd learner/k8s/labs/3-schedule-pod
 kubectl get deploy -n payments
 ```
 
@@ -114,6 +114,7 @@ kubectl get pod needs-ssd -n default -o wide
 ```bash
 kubectl label node payments-worker zone=zone-a
 kubectl label node payments-worker2 zone=zone-b
+kubectl label node payments-worker3 zone=zone-b
 kubectl get nodes -L zone,disk
 ```
 
@@ -138,7 +139,7 @@ kubectl apply -f 03-pod-node-affinity.yaml -n default
 kubectl get pod affinity-demo -n default -o wide
 ```
 
-- It lands on `payments-worker`: both workers pass the rule; the ssd one scores higher.
+- It lands on `payments-worker`: all three workers pass the rule; the ssd one scores higher.
 - Other operators: `NotIn`, `Exists`, `DoesNotExist`, `Gt`, `Lt`.
 
 ```bash
@@ -184,7 +185,7 @@ kubectl apply -f 05-notify-anti-affinity.yaml
 kubectl get pods -l app=notify-spread -o wide
 ```
 
-- Two workers, three replicas: the third stays Pending. A hard rule is a hard rule. The scheduler's reason (give it a few seconds):
+- Three workers, four replicas: the fourth stays Pending. A hard rule is a hard rule. The scheduler's reason (give it a few seconds):
 
 ```bash
 kubectl get events --field-selector reason=FailedScheduling -o custom-columns=POD:.involvedObject.name,WHY:.message | grep notify-spread
@@ -207,7 +208,7 @@ kubectl apply -f 05-notify-anti-affinity.yaml
 kubectl get pods -l app=notify-spread -o wide
 ```
 
-- All three run now; two share a node because they must.
+- All four run now; two share a node because they must.
 
 ---
 
@@ -247,13 +248,13 @@ kubectl delete -f 05-notify-anti-affinity.yaml -f 06-cache-pod-affinity.yaml
 kubectl apply -f 07-notify-topology-spread.yaml
 ```
 
-- Count per node: 2 and 2.
+- zone-a has one node, zone-b has two. Count per node: `payments-worker` gets 2, the two zone-b workers 1 each. The zone rule is hard (2 and 2 per zone), so it wins over the soft wish for 1 per node.
 
 ```bash
 kubectl get pods -l app=notify-zones -o wide --no-headers | awk '{print $7}' | sort | uniq -c
 ```
 
-- Scale to 6: still balanced, 3 and 3.
+- Scale to 6: 3 per zone, so `payments-worker` holds 3 and the zone-b workers share the other 3.
 
 ```bash
 kubectl scale deploy notify-zones --replicas=6
@@ -302,7 +303,7 @@ kubectl taint node payments-worker2 dedicated=batch:NoExecute
 kubectl get pods -n payments -o wide | grep worker2
 ```
 
-- The second grep prints nothing (or only Pods still terminating): everything without a matching toleration was evicted and recreated on payments-worker.
+- The second grep prints nothing (or only Pods still terminating): everything without a matching toleration was evicted and recreated on the other workers.
 
 - Remove both taints (the trailing `-` removes) and the label.
 
@@ -319,7 +320,7 @@ kubectl apply -f 09-pod-control-plane.yaml -n default
 kubectl get pod on-control-plane -n default -o wide
 ```
 
-- Every Pod gets two automatic tolerations: `not-ready` and `unreachable`, for 300 s. This is the five minutes you saw in lab 1.
+- Every Pod gets two automatic tolerations: `not-ready` and `unreachable`, for 300 s. This is the five minutes you saw in lab 2, E4.
 
 ```bash
 kubectl get pod plain -n default -o jsonpath='{range .spec.tolerations[*]}{.key} {.effect} {.tolerationSeconds}{"\n"}{end}'
@@ -352,7 +353,7 @@ ALLOC=$(kubectl get node payments-worker -o jsonpath='{.status.allocatable.cpu}'
 FILL=$((ALLOC*700))m; URG=$((ALLOC*500))m; echo "filler=$FILL urgent=$URG"
 ```
 
-- Read [`11-filler-low.yaml`](11-filler-low.yaml): one low-priority filler per worker. Apply it with the size filled in.
+- Read [`11-filler-low.yaml`](11-filler-low.yaml): one low-priority filler on each of the three workers. Apply it with the size filled in.
 
 ```bash
 sed "s/CPU_PER_WORKER/$FILL/" 11-filler-low.yaml | kubectl apply -f -
@@ -400,6 +401,14 @@ kubectl get pdb notify
 ```
 
 - `ALLOWED DISRUPTIONS` is 1: three Pods, two must stay.
+- notify left worker2 in step 9 and nothing moved it back. Spread it over the three workers again, so worker2 has a notify Pod to protect.
+
+```bash
+kubectl rollout restart deploy/notify
+kubectl rollout status deploy/notify
+kubectl get pods -l app=notify -o wide
+```
+
 - Cordon: no new Pods on worker2. Running ones stay. STATUS shows `SchedulingDisabled`.
 
 ```bash
@@ -413,9 +422,9 @@ kubectl get nodes
 kubectl drain payments-worker2 --ignore-daemonsets --delete-emptydir-data
 ```
 
-- Watch the output: one eviction is refused ("would violate the pod's disruption budget") and retried until a replacement is ready elsewhere.
+- Watch the output. With one notify Pod on worker2 the eviction goes straight through (1 disruption allowed). With two, the second is refused ("would violate the pod's disruption budget") and retried until a replacement is ready elsewhere.
 - Bare Pods block a drain (nothing would recreate them); `--force` deletes them anyway.
-- Everything now runs on payments-worker.
+- Everything now runs on `payments-worker` and `payments-worker3`.
 
 ```bash
 kubectl get pods -n payments -o wide

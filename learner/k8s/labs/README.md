@@ -21,8 +21,8 @@ Small single-concept demos use small public images instead:
 
 | Lab | Topic | Main ideas | Time |
 |---|---|---|---|
-| [1 · Create a cluster](1-create-cluster/lab.md) | KinD | cluster from a file, kubeconfig, architecture inside the cluster, API discovery, `kind load`, self-healing, node failure | 60 min |
-| [2 · Pods and workloads](2-create-pod/lab.md) | Pods, Deployments | Pod spec, lifecycle and restart policies, sidecars and init containers, ConfigMaps and Secrets, probes, resources and QoS, ReplicaSet, Deployment, rollout and rollback, DaemonSet, Job, CronJob | 2.5 h |
+| [1 · Create a cluster](1-create-cluster/lab.md) | KinD | cluster from a file, kubeconfig, namespace, architecture inside the cluster, API discovery, node failure | 45 min |
+| [2 · Pods and workloads](2-create-pod/lab.md) | Pods, Deployments | building the images and `kind load`, Pod spec, lifecycle and restart policies, sidecars and init containers, ConfigMaps and Secrets, probes, resources and QoS, ReplicaSet, Deployment, self-healing and node failure, rollout and rollback, DaemonSet, Job, CronJob | 3 h |
 | [3 · Scheduling](3-schedule-pod/lab.md) | Placement | nodeSelector, node and Pod affinity, topology spread, taints and tolerations, priority and preemption, cordon, drain, PodDisruptionBudget | 90 min |
 | [4 · Storage](4-storage-with-pod/lab.md) | Volumes | emptyDir, hostPath, PV and PVC, StorageClasses, reclaim policies, payments-db StatefulSet, payments on PostgreSQL, projected volumes | 90 min |
 | [5 · Networking](5-networking-with-pod/lab.md) | Services, Ingress | Pod networking, ClusterIP, kube-proxy, DNS, readiness and endpoints, NodePort on 8443, headless, ExternalName, then Ingress with Traefik taking over 8443 | 2 h |

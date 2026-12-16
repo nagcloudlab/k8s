@@ -25,7 +25,7 @@ The KinD config from lab 1 (`kind.yaml`) publishes one port on your VM: `127.0.0
 ## Before you start
 
 ```bash
-cd learners/k8s/labs/5-networking-with-pod
+cd learner/k8s/labs/5-networking-with-pod
 kubectl get deploy,sts,svc -n payments
 ```
 
@@ -292,7 +292,7 @@ curl -s localhost:8443/payments; echo
 - Any node's IP works on 30080, even a node with no payments Pod.
 
 ```bash
-for n in payments-control-plane payments-worker payments-worker2; do IP=$(docker inspect -f '{{.NetworkSettings.Networks.kind.IPAddress}}' $n); echo -n "$n $IP: "; docker exec payments-control-plane curl -s $IP:30080/ | grep -o '"pod":"[^"]*"'; done
+for n in payments-control-plane payments-worker payments-worker2 payments-worker3; do IP=$(docker inspect -f '{{.NetworkSettings.Networks.kind.IPAddress}}' $n); echo -n "$n $IP: "; docker exec payments-control-plane curl -s $IP:30080/ | grep -o '"pod":"[^"]*"'; done
 ```
 
 - `type: LoadBalancer` would ask a cloud for an external load balancer. On KinD it stays `<pending>`; try and see.
