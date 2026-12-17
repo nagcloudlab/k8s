@@ -6,7 +6,6 @@ metadata:
   name: notify-data
   namespace: payments
 spec:
-  storageClassName: local-retain
   accessModes: ["ReadWriteOnce"]
   resources:
     requests:

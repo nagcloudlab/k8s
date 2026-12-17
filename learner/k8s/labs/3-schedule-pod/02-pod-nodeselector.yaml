@@ -1,4 +1,4 @@
-# nodeSelector: only nodes that carry ALL these labels. disk=ssd is added in step 2.
+# nodeSelector: only nodes that carry ALL these labels. disk=ssd is added in step 3.
 apiVersion: v1
 kind: Pod
 metadata:

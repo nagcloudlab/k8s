@@ -1,4 +1,4 @@
-# Tolerates the taint dedicated=batch:NoSchedule added in step 6, and also asks for that node.
+# Tolerates the taint dedicated=batch:NoSchedule added in step 9, and also asks for that node.
 apiVersion: v1
 kind: Pod
 metadata:
