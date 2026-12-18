@@ -1,0 +1,13 @@
+# v2 is good: all traffic to v2. (Rollback = apply 03-gateway.yaml again: all to v1.)
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: vote
+  namespace: voting-prod
+spec:
+  hosts: [vote.example.com, vote]
+  gateways: [voting-gateway, mesh]
+  http:
+  - route:
+    - destination: { host: vote, subset: v2 }
+      weight: 100

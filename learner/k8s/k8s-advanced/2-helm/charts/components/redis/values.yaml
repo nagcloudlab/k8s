@@ -1,0 +1,35 @@
+image: redis:7.4-alpine
+runAsUser: 999                # the "redis" user
+maxmemory: 200mb
+configChecksum: true
+
+port: 6379
+portName: redis
+command: ["redis-server", "/etc/redis/redis.conf"]
+
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { memory: 256Mi }
+startupProbe:
+  exec: { command: ["redis-cli", "ping"] }
+  periodSeconds: 5
+  failureThreshold: 30
+readinessProbe:
+  exec: { command: ["redis-cli", "ping"] }
+  periodSeconds: 5
+livenessProbe:
+  exec: { command: ["redis-cli", "ping"] }
+  periodSeconds: 10
+
+persistence:
+  size: 1Gi
+  mountPath: /data
+extraVolumes:
+- name: config
+  configMap: { name: redis-config }
+extraVolumeMounts:
+- { name: config, mountPath: /etc/redis, readOnly: true }
+
+service:
+  port: 6379
+  headless: true

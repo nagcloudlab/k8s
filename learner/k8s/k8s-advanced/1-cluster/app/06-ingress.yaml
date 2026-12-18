@@ -1,0 +1,33 @@
+# One entry point (the HAProxy Ingress Controller) for both web services, routed by host name.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: vote-ingress
+  namespace: voting-app
+  annotations:
+    # Keep each browser on the same Pod with a cookie (socket.io in result needs it with 2+ replicas).
+    # WebSocket needs no setting: HAProxy passes the upgrade through.
+    haproxy.org/cookie-persistence: "voting-affinity"
+spec:
+  ingressClassName: haproxy
+  rules:
+  - host: vote.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: vote
+            port:
+              number: 80
+  - host: result.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: result
+            port:
+              number: 80

@@ -1,0 +1,4 @@
+# Made by helm dependency update and helm package
+*.tgz
+charts/**/charts/
+charts/**/Chart.lock

@@ -1,0 +1,121 @@
+# A tiny controller for Poll, written as a shell loop so the reconcile loop is easy to read.
+# Real controllers are written in Go (kubebuilder, Operator SDK) and use watches, not polling.
+---
+# Its identity and exactly the rights it needs (lab 4).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: poll-controller
+  namespace: voting-prod
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: poll-controller
+  namespace: voting-prod
+rules:
+- apiGroups: ["voting.example.com"]
+  resources: ["polls"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["voting.example.com"]
+  resources: ["polls/status"]
+  verbs: ["get", "patch"]
+- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames: ["vote-config"]
+  verbs: ["get", "patch"]
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  resourceNames: ["vote"]
+  verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: poll-controller
+  namespace: voting-prod
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: poll-controller
+subjects:
+- kind: ServiceAccount
+  name: poll-controller
+  namespace: voting-prod
+---
+# The reconcile loop.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: poll-controller-script
+  namespace: voting-prod
+data:
+  reconcile.sh: |
+    #!/bin/sh
+    # Every 5 seconds: for each Poll, compare desired (spec) with actual (vote-config); fix any difference.
+    NS=$(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace)
+    echo "poll-controller started in namespace $NS"
+    while true; do
+      for P in $(kubectl get polls -n "$NS" -o name); do
+        # 1. desired state
+        WANT_A=$(kubectl get "$P" -n "$NS" -o jsonpath='{.spec.optionA}')
+        WANT_B=$(kubectl get "$P" -n "$NS" -o jsonpath='{.spec.optionB}')
+        # 2. actual state
+        HAVE_A=$(kubectl get configmap vote-config -n "$NS" -o jsonpath='{.data.OPTION_A}')
+        HAVE_B=$(kubectl get configmap vote-config -n "$NS" -o jsonpath='{.data.OPTION_B}')
+        # 3. act only if they differ
+        if [ "$WANT_A" != "$HAVE_A" ] || [ "$WANT_B" != "$HAVE_B" ]; then
+          echo "$(date +%T) $P wants '$WANT_A' vs '$WANT_B', vote has '$HAVE_A' vs '$HAVE_B': fixing"
+          kubectl patch configmap vote-config -n "$NS" --type merge \
+            -p "{\"data\":{\"OPTION_A\":\"$WANT_A\",\"OPTION_B\":\"$WANT_B\"}}"
+          kubectl rollout restart deployment/vote -n "$NS"
+          # 4. report in status
+          kubectl patch "$P" -n "$NS" --subresource=status --type merge \
+            -p "{\"status\":{\"applied\":\"$WANT_A vs $WANT_B\",\"message\":\"vote restarted at $(date +%T)\"}}"
+        fi
+      done
+      sleep 5
+    done
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: poll-controller
+  namespace: voting-prod
+  labels: { app: poll-controller }
+spec:
+  replicas: 1                              # one controller at a time (real ones use leader election)
+  selector:
+    matchLabels: { app: poll-controller }
+  template:
+    metadata:
+      labels: { app: poll-controller }
+    spec:
+      serviceAccountName: poll-controller
+      automountServiceAccountToken: true   # unlike the app Pods, this one calls the API
+      securityContext:                     # passes Pod Security "restricted" (lab 4)
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+      - name: controller
+        image: alpine/k8s:1.37.4           # sh + kubectl
+        command: ["sh", "/scripts/reconcile.sh"]
+        env:
+        - { name: HOME, value: /tmp }      # kubectl writes its cache under $HOME
+        resources:
+          requests: { cpu: 20m, memory: 64Mi }
+          limits: { memory: 128Mi }
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: ["ALL"] }
+        volumeMounts:
+        - { name: scripts, mountPath: /scripts }
+        - { name: tmp, mountPath: /tmp }
+      volumes:
+      - name: scripts
+        configMap: { name: poll-controller-script }
+      - name: tmp
+        emptyDir: {}

@@ -1,0 +1,21 @@
+# One cluster for the whole day: 1 control plane + 3 workers.
+# KinD names the nodes from the cluster name: voting-control-plane, voting-worker, voting-worker2, voting-worker3.
+# The label "node" gives the workers the short names worker1, worker2, worker3 (kubectl get nodes -L node).
+# Network plug-in (CNI): KinD's default, kindnet. Lab 3 looks inside it and compares Calico and Cilium.
+# extraPortMappings: NodePorts on the node -> ports on your machine (http://localhost:8080 ...).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: voting
+nodes:
+- role: control-plane
+  extraPortMappings:
+  - { containerPort: 30000, hostPort: 80 }     # HAProxy Ingress Controller: http://vote.example.com, http://result.example.com
+  - { containerPort: 30080, hostPort: 8080 }   # vote   (lab 2: the Helm chart makes vote a NodePort)
+  - { containerPort: 30081, hostPort: 8081 }   # result (lab 2)
+  - { containerPort: 30082, hostPort: 8082 }   # Istio ingress gateway (lab 6)
+- role: worker
+  labels: { node: worker1 }
+- role: worker
+  labels: { node: worker2 }
+- role: worker
+  labels: { node: worker3 }

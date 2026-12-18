@@ -1,0 +1,4 @@
+# Keys and certificates made in this lab
+*.key
+*.crt
+*.csr

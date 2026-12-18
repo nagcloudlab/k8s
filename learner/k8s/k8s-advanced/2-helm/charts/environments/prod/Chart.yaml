@@ -1,0 +1,12 @@
+apiVersion: v2
+name: voting-prod
+description: "The whole voting app for prod: an umbrella chart. Its dependencies are the five services; its values say how big each one is here."
+type: application
+version: 0.1.0
+appVersion: "1.0"
+dependencies:
+- { name: vote,   version: 0.1.0, repository: file://../../components/vote }
+- { name: result, version: 0.1.0, repository: file://../../components/result }
+- { name: worker, version: 0.1.0, repository: file://../../components/worker }
+- { name: redis,  version: 0.1.0, repository: file://../../components/redis }
+- { name: db,     version: 0.1.0, repository: file://../../components/db }

@@ -1,0 +1,53 @@
+# Traffic into the mesh through Istio's ingress gateway (http://<host>:8082).
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: voting-gateway
+  namespace: voting-prod
+spec:
+  selector:
+    istio: ingressgateway            # the gateway Pods in istio-system
+  servers:
+  - port: { number: 80, name: http, protocol: HTTP }
+    hosts: [vote.example.com, result.example.com]
+---
+# DestinationRule: names the versions of vote (subsets), by Pod label.
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: vote
+  namespace: voting-prod
+spec:
+  host: vote
+  subsets:
+  - name: v1
+    labels: { version: v1 }
+  - name: v2
+    labels: { version: v2 }
+---
+# VirtualService: the routing rules for vote. Start: everything to v1.
+# gateways: the ingress gateway AND "mesh" (calls from other Pods with a sidecar).
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: vote
+  namespace: voting-prod
+spec:
+  hosts: [vote.example.com, vote]
+  gateways: [voting-gateway, mesh]
+  http:
+  - route:
+    - destination: { host: vote, subset: v1 }
+      weight: 100
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: result
+  namespace: voting-prod
+spec:
+  hosts: [result.example.com]
+  gateways: [voting-gateway]
+  http:
+  - route:
+    - destination: { host: result, port: { number: 80 } }

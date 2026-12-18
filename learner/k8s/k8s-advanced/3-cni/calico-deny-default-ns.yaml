@@ -1,0 +1,16 @@
+# Calico GlobalNetworkPolicy: cluster-wide (no namespace), ordered, and able to DENY.
+# A Kubernetes NetworkPolicy can do none of these three.
+# Rule: nothing in namespace "default" may reach any voting-app Pod, in any namespace.
+apiVersion: projectcalico.org/v3
+kind: GlobalNetworkPolicy
+metadata:
+  name: deny-default-to-voting
+spec:
+  order: 100                                          # lower = evaluated first
+  selector: app.kubernetes.io/part-of == 'voting-app' # the Pods this policy protects
+  types: ["Ingress"]
+  ingress:
+  - action: Deny
+    source:
+      namespaceSelector: kubernetes.io/metadata.name == 'default'
+  - action: Allow                                     # everything else still gets in

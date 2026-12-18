@@ -1,0 +1,22 @@
+# UAT: small, cheap, clearly labelled. Values under a service's name go to that service's chart.
+ingress:
+  className: haproxy
+  voteHost: vote.uat.example.com
+  resultHost: result.uat.example.com
+
+vote:
+  optionA: "Cats (UAT)"
+  optionB: "Dogs (UAT)"
+  autoscaling:
+    minReplicas: 1
+    maxReplicas: 2
+result:
+  replicas: 1
+worker:
+  replicas: 1
+redis:
+  persistence:
+    size: 512Mi
+db:
+  persistence:
+    size: 1Gi

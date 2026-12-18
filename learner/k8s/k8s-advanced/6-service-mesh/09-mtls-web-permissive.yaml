@@ -1,0 +1,23 @@
+# Exception: vote and result must still accept plain HTTP from HAProxy, which is outside the mesh.
+# A workload-specific policy (with a selector) wins over the namespace-wide one.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: vote-permissive
+  namespace: voting-prod
+spec:
+  selector:
+    matchLabels: { app: vote }
+  mtls:
+    mode: PERMISSIVE
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: result-permissive
+  namespace: voting-prod
+spec:
+  selector:
+    matchLabels: { app: result }
+  mtls:
+    mode: PERMISSIVE

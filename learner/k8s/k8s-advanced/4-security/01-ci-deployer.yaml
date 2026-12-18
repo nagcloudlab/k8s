@@ -1,0 +1,21 @@
+# An identity for a CI/CD pipeline: a ServiceAccount allowed to change things in voting-prod only.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ci-deployer
+  namespace: voting-prod
+---
+# RoleBinding = WHO gets WHAT, in ONE namespace. WHAT = the built-in ClusterRole "edit".
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-deployer-edit
+  namespace: voting-prod
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+- kind: ServiceAccount
+  name: ci-deployer
+  namespace: voting-prod

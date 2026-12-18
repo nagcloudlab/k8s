@@ -1,0 +1,10 @@
+# Selects every Pod in voting-prod and allows no incoming traffic.
+# From now on, only what another policy allows gets in.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: voting-prod
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]

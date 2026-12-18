@@ -1,0 +1,41 @@
+# vote: only what is special about this service. The shape of the objects is in common.
+image: dockersamples/examplevotingapp_vote:latest
+runAsUser: 10001
+
+optionA: Cats
+optionB: Dogs
+configChecksum: true          # restart the Pods when configmap.yaml changes
+
+port: 8080                    # non-root cannot bind ports below 1024
+command: ["gunicorn"]
+args: ["app:app", "--bind=0.0.0.0:8080", "--workers=4", "--keep-alive=0", "--worker-tmp-dir=/tmp", "--log-file=-", "--access-logfile=-"]
+envFrom:
+- configMapRef:
+    name: vote-config
+env:
+- { name: PYTHONDONTWRITEBYTECODE, value: "1" }
+- { name: PYTHONUNBUFFERED, value: "1" }
+
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { memory: 256Mi }
+readinessProbe:
+  httpGet: { path: /, port: http }
+  periodSeconds: 5
+livenessProbe:
+  httpGet: { path: /, port: http }
+  initialDelaySeconds: 10
+  periodSeconds: 15
+lifecycle:
+  preStop:
+    sleep: { seconds: 5 }
+tmp: { medium: Memory, sizeLimit: 16Mi }
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+service:
+  port: 80
+pdb:
+  maxUnavailable: 1

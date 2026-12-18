@@ -1,0 +1,196 @@
+# Vote (Python/Flask + gunicorn): the web page where users vote. A POST pushes the
+# ballot onto the Redis list "votes" ("redis:6379").
+#
+# Production choices:
+# - Deployment, 3+ replicas spread over nodes: the app is stateless (the voter id
+#   lives in a browser cookie), so any Pod can serve any request.
+# - Listens on 8080, not 80: a non-root process cannot bind ports below 1024.
+# - HorizontalPodAutoscaler 3–10 on CPU (needs metrics-server in the cluster).
+# - Reached from outside only through Traefik (Ingress vote.lab.local);
+#   the NetworkPolicy lets in nothing else. The route is in ingress.yaml.
+# - Runs as non-root, read-only root filesystem, no capabilities: passes Pod Security "restricted".
+---
+# The two choices on the ballot. Change them here, not in the image.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vote-config
+  namespace: voting-app
+  labels:
+    app.kubernetes.io/name: vote
+    app.kubernetes.io/part-of: voting-app
+data:
+  OPTION_A: Cats
+  OPTION_B: Dogs
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vote
+  namespace: voting-app
+  labels:
+    app.kubernetes.io/name: vote
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/part-of: voting-app
+spec:
+  # No "replicas": the HPA owns the count. Re-applying this file will not reset it.
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vote
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0                     # full capacity during a rollout
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vote
+        app.kubernetes.io/component: frontend
+        app.kubernetes.io/part-of: voting-app
+      annotations:
+        # Change when you edit vote-config, so Pods restart and read the new options.
+        checksum/config: "v1"
+    spec:
+      automountServiceAccountToken: false   # the app never calls the Kubernetes API
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001                    # any non-root id: the app files are world-readable
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: vote
+      containers:
+      - name: vote
+        # Pin what you run: replace with your own build, or a digest
+        # (docker buildx imagetools inspect dockersamples/examplevotingapp_vote).
+        image: dockersamples/examplevotingapp_vote:latest
+        imagePullPolicy: IfNotPresent
+        # The image's own CMD, moved to port 8080 and given a writable heartbeat dir.
+        command: ["gunicorn"]
+        args:
+        - app:app
+        - --bind=0.0.0.0:8080
+        - --workers=4
+        - --keep-alive=0
+        - --worker-tmp-dir=/tmp
+        - --log-file=-
+        - --access-logfile=-
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: vote-config
+        env:
+        - name: PYTHONDONTWRITEBYTECODE     # no .pyc writes on a read-only filesystem
+          value: "1"
+        - name: PYTHONUNBUFFERED            # logs reach kubectl logs immediately
+          value: "1"
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            memory: 256Mi                   # no CPU limit: avoids throttling
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        # GET / only renders the page (Redis is used on POST), so a Redis outage
+        # does not mark every vote Pod unready or restart it.
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 2
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 4
+        lifecycle:
+          # Give Traefik and kube-proxy time to stop sending traffic before gunicorn exits.
+          preStop:
+            sleep:
+              seconds: 5
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir:
+          medium: Memory                    # gunicorn heartbeats here; RAM avoids disk stalls
+          sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vote
+  namespace: voting-app
+  labels:
+    app.kubernetes.io/name: vote
+    app.kubernetes.io/part-of: voting-app
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: vote
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: vote
+  namespace: voting-app
+  labels:
+    app.kubernetes.io/name: vote
+    app.kubernetes.io/part-of: voting-app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: vote
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70              # % of the CPU request
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300       # avoid flapping after a burst of votes
+---
+# During node drains and upgrades, take vote Pods down one at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vote
+  namespace: voting-app
+  labels:
+    app.kubernetes.io/name: vote
+    app.kubernetes.io/part-of: voting-app
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vote

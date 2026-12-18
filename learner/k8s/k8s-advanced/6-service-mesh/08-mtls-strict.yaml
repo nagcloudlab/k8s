@@ -1,0 +1,9 @@
+# Every workload with a sidecar in voting-prod accepts ONLY mutual TLS. Plain-text clients are refused.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: voting-prod
+spec:
+  mtls:
+    mode: STRICT

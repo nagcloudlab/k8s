@@ -1,0 +1,53 @@
+# The voting app's real traffic, and nothing else:
+#   HAProxy -> vote, result     vote -> redis     worker -> redis, db     result -> db
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-to-web
+  namespace: voting-prod
+spec:
+  podSelector:
+    matchExpressions:
+    - { key: app, operator: In, values: [vote, result] }
+  policyTypes: ["Ingress"]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: haproxy-controller
+    ports:
+    - { port: 8080, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-from-vote-worker
+  namespace: voting-prod
+spec:
+  podSelector:
+    matchLabels: { app: redis }
+  policyTypes: ["Ingress"]
+  ingress:
+  - from:
+    - podSelector:
+        matchExpressions:
+        - { key: app, operator: In, values: [vote, worker] }
+    ports:
+    - { port: 6379, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-from-worker-result
+  namespace: voting-prod
+spec:
+  podSelector:
+    matchLabels: { app: db }
+  policyTypes: ["Ingress"]
+  ingress:
+  - from:
+    - podSelector:
+        matchExpressions:
+        - { key: app, operator: In, values: [worker, result] }
+    ports:
+    - { port: 5432, protocol: TCP }

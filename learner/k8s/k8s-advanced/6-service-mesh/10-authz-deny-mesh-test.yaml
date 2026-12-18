@@ -1,0 +1,16 @@
+# Authorization by identity: the identity comes from the client's mTLS certificate
+# (spiffe://cluster.local/ns/<namespace>/sa/<serviceaccount>), not from its IP.
+# Workloads in namespace mesh-test may not call vote.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: vote-deny-mesh-test
+  namespace: voting-prod
+spec:
+  selector:
+    matchLabels: { app: vote }
+  action: DENY
+  rules:
+  - from:
+    - source:
+        namespaces: ["mesh-test"]

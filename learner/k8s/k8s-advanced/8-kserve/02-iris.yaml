@@ -1,0 +1,22 @@
+# One object = a model served over HTTP.
+# KServe reads it and creates: Deployment, Service, HPA and Ingress.
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: iris
+  namespace: ml
+  annotations:
+    serving.kserve.io/deploymentMode: Standard
+spec:
+  predictor:
+    minReplicas: 1
+    maxReplicas: 3
+    scaleMetric: cpu                 # HPA on CPU (needs metrics-server, lab 2)
+    scaleTarget: 50                  # % of the CPU request
+    model:
+      modelFormat:
+        name: sklearn                # KServe picks a serving runtime that supports this format
+      storageUri: gs://kfserving-examples/models/sklearn/1.0/model    # a public, trained iris model
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+        limits: { cpu: "1", memory: 512Mi }

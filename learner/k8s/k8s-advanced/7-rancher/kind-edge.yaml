@@ -1,0 +1,6 @@
+# A second, tiny cluster ("an edge site") to show Rancher managing more than one cluster.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: edge
+nodes:
+- role: control-plane

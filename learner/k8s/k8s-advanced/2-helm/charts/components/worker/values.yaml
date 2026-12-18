@@ -1,0 +1,14 @@
+# No port, no Service, no probes: the worker only connects out.
+image: dockersamples/examplevotingapp_worker:latest
+runAsUser: 1654               # the "app" user of the .NET images
+replicas: 2
+
+env:
+- { name: DOTNET_EnableDiagnostics, value: "0" }   # needed with a read-only filesystem
+- { name: DOTNET_gcServer, value: "0" }
+
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { memory: 256Mi }
+pdb:
+  minAvailable: 1

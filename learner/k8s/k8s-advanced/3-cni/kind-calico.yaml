@@ -1,0 +1,12 @@
+# A small cluster with NO network plug-in, for Calico. Deleted at the end of part B.
+# podSubnet 192.168.0.0/16 = the Pod range in Calico's default IPPool.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: calico
+networking:
+  disableDefaultCNI: true
+  podSubnet: 192.168.0.0/16
+nodes:
+- role: control-plane
+- role: worker
+- role: worker

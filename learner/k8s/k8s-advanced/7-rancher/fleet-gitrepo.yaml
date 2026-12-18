@@ -1,0 +1,14 @@
+# Fleet (Rancher's GitOps engine): "keep what is in this Git folder deployed on these clusters".
+# Created in Rancher's own cluster (Continuous Delivery > Git Repos > Create from YAML).
+apiVersion: fleet.cattle.io/v1alpha1
+kind: GitRepo
+metadata:
+  name: simple
+  namespace: fleet-default             # the workspace that holds downstream clusters
+spec:
+  repo: https://github.com/rancher/fleet-examples
+  branch: master
+  paths:
+  - simple                             # a small demo app: a frontend and a Redis
+  targets:
+  - clusterSelector: {}                # every cluster in the workspace: voting and edge

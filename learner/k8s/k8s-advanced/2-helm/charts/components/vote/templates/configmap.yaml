@@ -1,0 +1,11 @@
+# vote's own template: the ballot. Not shared, so it lives here, not in common.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vote-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "common.labels" . | nindent 4 }}
+data:
+  OPTION_A: {{ .Values.optionA | quote }}
+  OPTION_B: {{ .Values.optionB | quote }}

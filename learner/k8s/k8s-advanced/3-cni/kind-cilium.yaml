@@ -1,0 +1,12 @@
+# A small cluster with NO network plug-in and NO kube-proxy, for Cilium. Deleted at the end of part G.
+# kubeProxyMode: none -> Cilium's eBPF takes over Services (kube-proxy replacement).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: cilium
+networking:
+  disableDefaultCNI: true
+  kubeProxyMode: none
+nodes:
+- role: control-plane
+- role: worker
+- role: worker

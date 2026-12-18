@@ -1,0 +1,22 @@
+# One object = a highly available Postgres: 1 primary + 2 streaming replicas, each with its own PVC.
+# The CloudNativePG operator creates and runs everything else.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+  namespace: voting-prod
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  enableSuperuserAccess: true
+  superuserSecret:
+    name: pg-superuser
+  bootstrap:
+    initdb:
+      database: app
+      owner: app
+  storage:
+    size: 1Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }

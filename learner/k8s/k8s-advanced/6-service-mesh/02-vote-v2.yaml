@@ -1,0 +1,60 @@
+# vote version 2, for the canary. Same image and settings as v1; only the ballot text differs.
+# Its Pods carry the labels of the "vote" Service (name + instance), so the Service selects v1 and v2.
+# "version: v2" is what Istio uses to tell them apart.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vote-v2
+  namespace: voting-prod
+  labels: { app: vote, version: v2 }
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vote
+      app.kubernetes.io/instance: prod
+      version: v2
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vote
+        app.kubernetes.io/instance: prod
+        app.kubernetes.io/part-of: voting-app
+        app: vote
+        version: v2
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+      - name: vote
+        image: dockersamples/examplevotingapp_vote:latest
+        command: ["gunicorn"]
+        args: ["app:app", "--bind=0.0.0.0:8080", "--workers=4", "--keep-alive=0", "--worker-tmp-dir=/tmp", "--log-file=-", "--access-logfile=-"]
+        ports:
+        - { name: http, containerPort: 8080 }
+        envFrom:
+        - configMapRef: { name: vote-config }
+        env:
+        - { name: OPTION_A, value: "Cats (v2)" }     # env wins over envFrom: v2 is easy to spot
+        - { name: OPTION_B, value: "Dogs (v2)" }
+        - { name: PYTHONDONTWRITEBYTECODE, value: "1" }
+        - { name: PYTHONUNBUFFERED, value: "1" }
+        resources:
+          requests: { cpu: 100m, memory: 128Mi }
+          limits: { memory: 256Mi }
+        readinessProbe:
+          httpGet: { path: /, port: http }
+          periodSeconds: 5
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: ["ALL"] }
+        volumeMounts:
+        - { name: tmp, mountPath: /tmp }
+      volumes:
+      - name: tmp
+        emptyDir: { medium: Memory, sizeLimit: 16Mi }

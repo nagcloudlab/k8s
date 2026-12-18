@@ -1,0 +1,28 @@
+image: dockersamples/examplevotingapp_result:latest
+runAsUser: 1000               # the "node" user
+replicas: 2
+
+port: 8080
+env:
+- { name: PORT, value: "8080" }
+- { name: NODE_ENV, value: production }
+- { name: NODE_OPTIONS, value: --max-old-space-size=192 }
+
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { memory: 256Mi }
+readinessProbe:
+  httpGet: { path: /, port: http }
+  periodSeconds: 5
+livenessProbe:
+  httpGet: { path: /, port: http }
+  initialDelaySeconds: 10
+  periodSeconds: 15
+lifecycle:
+  preStop:
+    sleep: { seconds: 5 }
+
+service:
+  port: 80
+pdb:
+  minAvailable: 1

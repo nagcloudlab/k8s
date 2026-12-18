@@ -1,0 +1,5 @@
+apiVersion: v2
+name: common
+description: "Shared templates for every voting-app service. A library chart: it renders nothing by itself."
+type: library
+version: 0.1.0

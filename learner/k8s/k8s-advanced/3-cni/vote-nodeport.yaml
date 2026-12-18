@@ -1,0 +1,18 @@
+# A second Service for the prod vote Pods, of type NodePort, to study NodePort and externalTrafficPolicy.
+# NodePort 30080 on every node; KinD maps the control plane's 30080 to http://localhost:8080.
+apiVersion: v1
+kind: Service
+metadata:
+  name: vote-np
+  namespace: voting-prod
+spec:
+  type: NodePort
+  externalTrafficPolicy: Cluster     # step C5 switches it to Local
+  selector:
+    app.kubernetes.io/name: vote
+    app.kubernetes.io/instance: prod
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+    nodePort: 30080

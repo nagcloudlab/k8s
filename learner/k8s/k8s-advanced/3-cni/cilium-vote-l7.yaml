@@ -1,0 +1,25 @@
+# CiliumNetworkPolicy at layer 7: not just "port 8080", but which HTTP requests.
+# vote may receive only: GET /, GET /static/..., POST /. Anything else gets 403 from Cilium's proxy.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: vote-http-only
+  namespace: voting-uat
+spec:
+  endpointSelector:
+    matchLabels:
+      app: vote
+  ingress:
+  - fromEntities: ["all"]                  # from anywhere: Pods, nodes (probes), outside
+    toPorts:
+    - ports:
+      - port: "8080"
+        protocol: TCP
+      rules:
+        http:
+        - method: GET
+          path: "/"
+        - method: GET
+          path: "/static/.*"
+        - method: POST
+          path: "/"

@@ -1,0 +1,13 @@
+# Replaces lab 4's openssl commands: cert-manager creates Secret vote-tls and RENEWS it.
+# duration 1h / renewBefore 58m: renewed every ~2 minutes, so you can watch it happen.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vote-tls
+  namespace: voting-prod
+spec:
+  secretName: vote-tls                    # the Secret the Ingress already uses
+  dnsNames: [vote.example.com, result.example.com]
+  duration: 1h
+  renewBefore: 58m
+  issuerRef: { name: lab-ca, kind: ClusterIssuer }

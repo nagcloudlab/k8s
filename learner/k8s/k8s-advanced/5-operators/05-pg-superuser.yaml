@@ -1,0 +1,11 @@
+# The worker and result images connect as postgres/postgres to database "postgres".
+# CloudNativePG uses this Secret for the postgres superuser so those images keep working.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: pg-superuser
+  namespace: voting-prod
+type: kubernetes.io/basic-auth
+stringData:
+  username: postgres
+  password: postgres

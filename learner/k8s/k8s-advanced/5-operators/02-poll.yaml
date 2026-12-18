@@ -1,0 +1,10 @@
+# A Custom Resource: one Poll object. Desired state only.
+apiVersion: voting.example.com/v1
+kind: Poll
+metadata:
+  name: current
+  namespace: voting-prod
+spec:
+  question: "Which is the better pet?"
+  optionA: Cats
+  optionB: Dogs

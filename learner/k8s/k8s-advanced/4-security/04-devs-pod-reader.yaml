@@ -1,0 +1,14 @@
+# Give the Role to a GROUP: everyone whose certificate says O=voting-devs.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: voting-devs-pod-reader
+  namespace: voting-prod
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pod-reader
+subjects:
+- kind: Group
+  name: voting-devs
+  apiGroup: rbac.authorization.k8s.io

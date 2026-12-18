@@ -1,0 +1,38 @@
+# Lab 4's default-deny blocks the mesh too. Allow:
+#   istio-system -> vote/result:8080   (the Istio ingress gateway)
+#   istio-system -> every Pod:15020,15090 (Prometheus scrapes the sidecars' metrics)
+#   mesh-test    -> vote:8080          (a test client for step 9, lab only)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: istio-gateway-to-web
+  namespace: voting-prod
+spec:
+  podSelector:
+    matchExpressions:
+    - { key: app, operator: In, values: [vote, result] }
+  policyTypes: ["Ingress"]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchExpressions:
+        - { key: kubernetes.io/metadata.name, operator: In, values: [istio-system, mesh-test] }
+    ports:
+    - { port: 8080, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: prometheus-scrape-sidecars
+  namespace: voting-prod
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: istio-system
+    ports:
+    - { port: 15020, protocol: TCP }
+    - { port: 15090, protocol: TCP }

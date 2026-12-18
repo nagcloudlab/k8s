@@ -1,0 +1,37 @@
+# Resilience testing without touching the app:
+#   requests with "x-test: slow"   -> delayed 3s by the mesh, and the route has a 1s timeout -> 504
+#   requests with "x-test: broken" -> half of them answered 503 by the mesh (fault injection)
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: vote
+  namespace: voting-prod
+spec:
+  hosts: [vote.example.com, vote]
+  gateways: [voting-gateway, mesh]
+  http:
+  - match:
+    - headers:
+        x-test: { exact: slow }
+    fault:
+      delay:
+        percentage: { value: 100 }
+        fixedDelay: 3s
+    timeout: 1s
+    route:
+    - destination: { host: vote, subset: v1 }
+  - match:
+    - headers:
+        x-test: { exact: broken }
+    fault:
+      abort:
+        percentage: { value: 50 }
+        httpStatus: 503
+    route:
+    - destination: { host: vote, subset: v1 }
+  - route:
+    - destination: { host: vote, subset: v1 }
+    retries:
+      attempts: 3
+      perTryTimeout: 2s
+      retryOn: 5xx,reset,connect-failure

@@ -1,0 +1,15 @@
+# Canary: 90% of requests to v1, 10% to v2, whatever the number of Pods of each.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: vote
+  namespace: voting-prod
+spec:
+  hosts: [vote.example.com, vote]
+  gateways: [voting-gateway, mesh]
+  http:
+  - route:
+    - destination: { host: vote, subset: v1 }
+      weight: 90
+    - destination: { host: vote, subset: v2 }
+      weight: 10

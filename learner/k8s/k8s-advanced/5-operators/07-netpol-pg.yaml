@@ -1,0 +1,30 @@
+# Lab 4's default-deny also blocks the new Postgres Pods. Allow exactly what they need:
+#   instances <-> instances (replication), operator -> instances (status, control), worker/result -> 5432
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pg-cluster
+  namespace: voting-prod
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: pg
+  policyTypes: ["Ingress"]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          cnpg.io/cluster: pg
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: cnpg-system
+    ports:
+    - { port: 8000, protocol: TCP }
+    - { port: 5432, protocol: TCP }
+  - from:
+    - podSelector:
+        matchExpressions:
+        - { key: app, operator: In, values: [worker, result] }
+    ports:
+    - { port: 5432, protocol: TCP }

@@ -1,0 +1,7 @@
+apiVersion: ilabx.io/v1alpha1
+kind: KafkaBroker
+metadata:
+  name: broker-2
+  namespace: kafka-demo
+spec:
+  message: "broker-2: mock Kafka broker is alive"

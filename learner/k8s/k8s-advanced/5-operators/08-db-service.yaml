@@ -1,0 +1,10 @@
+# worker and result connect to host "db". Point that name at the operator's read-write Service,
+# which always leads to the current primary, even after a failover.
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: voting-prod
+spec:
+  type: ExternalName
+  externalName: pg-rw.voting-prod.svc.cluster.local

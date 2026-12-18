@@ -1,0 +1,33 @@
+# The entry point belongs to the environment, not to a service: each environment has its own host names.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: voting
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    haproxy.org/cookie-persistence: "voting-affinity"   # one browser -> one Pod (socket.io in result)
+    {{- if .Values.ingress.tlsSecret }}
+    haproxy.org/ssl-redirect: "false"                    # keep plain http working too (lab only)
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- with .Values.ingress.tlsSecret }}
+  tls:                                                   # HTTPS with the certificate in this Secret (lab 4)
+  - hosts: [{{ $.Values.ingress.voteHost }}, {{ $.Values.ingress.resultHost }}]
+    secretName: {{ . }}
+  {{- end }}
+  rules:
+  - host: {{ .Values.ingress.voteHost }}
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service: { name: vote, port: { number: 80 } }
+  - host: {{ .Values.ingress.resultHost }}
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service: { name: result, port: { number: 80 } }

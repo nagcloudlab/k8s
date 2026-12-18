@@ -1,0 +1,23 @@
+# Changes to KServe's settings (ConfigMap inferenceservice-config in namespace kserve):
+#   deploy:  "Standard" mode = plain Deployment + Service + HPA + Ingress (no Knative, no Istio needed)
+#   ingress: make the model's Ingress for our HAProxy controller (lab 1), host <name>-<namespace>.example.com
+data:
+  deploy: |-
+    {
+      "defaultDeploymentMode": "Standard"
+    }
+  ingress: |-
+    {
+        "enableGatewayApi": false,
+        "kserveIngressGateway": "kserve/kserve-ingress-gateway",
+        "ingressGateway" : "knative-serving/knative-ingress-gateway",
+        "localGateway" : "knative-serving/knative-local-gateway",
+        "localGatewayService" : "knative-local-gateway.istio-system.svc.cluster.local",
+        "ingressDomain"  : "example.com",
+        "ingressClassName" : "haproxy",
+        "domainTemplate": "{{ .Name }}-{{ .Namespace }}.{{ .IngressDomain }}",
+        "urlScheme": "http",
+        "disableIstioVirtualHost": false,
+        "disableIngressCreation": false,
+        "disableHTTPRouteTimeout": false
+    }

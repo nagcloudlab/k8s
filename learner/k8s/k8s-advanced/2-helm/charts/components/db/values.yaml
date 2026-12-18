@@ -1,0 +1,50 @@
+image: postgres:17-alpine
+runAsUser: 70                 # the "postgres" user of the alpine image
+terminationGracePeriodSeconds: 60
+credentials:
+  user: postgres
+  password: postgres
+  database: postgres
+
+port: 5432
+portName: postgres
+args: ["-c", "max_connections=100", "-c", "shared_buffers=128MB", "-c", "log_min_duration_statement=500"]
+envFrom:
+- secretRef:
+    name: db-credentials
+env:
+- { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+
+resources:
+  requests: { cpu: 250m, memory: 256Mi }
+  limits: { memory: 512Mi }
+startupProbe:
+  exec: { command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"] }
+  periodSeconds: 5
+  failureThreshold: 60
+readinessProbe:
+  exec: { command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"] }
+  periodSeconds: 5
+livenessProbe:
+  exec: { command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"] }
+  periodSeconds: 15
+lifecycle:
+  preStop:
+    exec: { command: ["sh", "-c", "pg_ctl stop -D \"$PGDATA\" -m fast -w -t 50"] }
+tmp: { sizeLimit: 128Mi }
+
+persistence:
+  size: 1Gi
+  mountPath: /var/lib/postgresql/data
+extraVolumes:
+- name: run
+  emptyDir: {}
+- name: shm
+  emptyDir: { medium: Memory, sizeLimit: 128Mi }
+extraVolumeMounts:
+- { name: run, mountPath: /var/run/postgresql }
+- { name: shm, mountPath: /dev/shm }
+
+service:
+  port: 5432
+  headless: true

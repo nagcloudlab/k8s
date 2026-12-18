@@ -1,0 +1,23 @@
+# Production: more Pods, more storage, the real host names.
+ingress:
+  className: haproxy
+  voteHost: vote.example.com
+  resultHost: result.example.com
+
+vote:
+  optionA: Cats
+  optionB: Dogs
+  autoscaling:
+    minReplicas: 3
+    maxReplicas: 10
+result:
+  replicas: 2
+worker:
+  replicas: 2
+redis:
+  maxmemory: 200mb
+  persistence:
+    size: 1Gi
+db:
+  persistence:
+    size: 5Gi

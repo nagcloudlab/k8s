@@ -1,0 +1,11 @@
+# Ask the cluster CA to sign a client certificate for user dev1, group voting-devs.
+# REQUEST is replaced with the base64 CSR in step 3.
+apiVersion: certificates.k8s.io/v1
+kind: CertificateSigningRequest
+metadata:
+  name: dev1
+spec:
+  request: REQUEST
+  signerName: kubernetes.io/kube-apiserver-client
+  expirationSeconds: 86400                # 1 day
+  usages: ["client auth"]

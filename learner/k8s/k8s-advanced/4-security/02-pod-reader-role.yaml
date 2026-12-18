@@ -1,0 +1,10 @@
+# A Role of our own: exactly what a support engineer needs, nothing more.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pod-reader
+  namespace: voting-prod
+rules:
+- apiGroups: [""]                         # "" = core API group (pods, services, secrets...)
+  resources: ["pods", "pods/log"]
+  verbs: ["get", "list", "watch"]

@@ -1,0 +1,9 @@
+# Breaks the schema: optionB is missing and optionA is longer than 20 characters.
+apiVersion: voting.example.com/v1
+kind: Poll
+metadata:
+  name: broken
+  namespace: voting-prod
+spec:
+  question: "Invalid poll"
+  optionA: "A really very long option name"

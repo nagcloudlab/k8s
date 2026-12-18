@@ -1,0 +1,17 @@
+# A toolbox Pod (ip, tcpdump, iptables, conntrack, dig, curl, socat) for parts A, B and D.
+# privileged: needed to create network namespaces and iptables rules inside it (part A).
+# Lives in namespace "default" (no Pod Security label) and is pinned to voting-worker.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: netlab
+  namespace: default
+  labels: { app: netlab }
+spec:
+  nodeName: voting-worker
+  containers:
+  - name: netlab
+    image: nicolaka/netshoot:v0.13
+    command: ["sleep", "infinity"]
+    securityContext:
+      privileged: true
