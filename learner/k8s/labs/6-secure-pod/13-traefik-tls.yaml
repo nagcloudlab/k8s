@@ -1,0 +1,53 @@
+# Traefik again (lab 5's 09-traefik.yaml), now with a TLS entry point "websecure" on :8443.
+# NodePort 30080 (= 127.0.0.1:8443 on your VM) now leads to websecure, so port 8443 speaks HTTPS.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traefik
+  namespace: ingress
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: traefik }
+  template:
+    metadata:
+      labels: { app: traefik }
+    spec:
+      serviceAccountName: traefik
+      containers:
+      - name: traefik
+        image: traefik:v3.4
+        args:
+        - --entryPoints.web.address=:8000
+        - --entryPoints.websecure.address=:8443
+        - --entryPoints.websecure.http.tls=true
+        - --providers.kubernetesingress
+        - --providers.kubernetesingress.ingressclass=traefik
+        - --ping
+        - --accesslog
+        ports:
+        - name: web
+          containerPort: 8000
+        - name: websecure
+          containerPort: 8443
+        readinessProbe:
+          httpGet: { path: /ping, port: 8080 }
+          periodSeconds: 5
+        resources:
+          requests: { cpu: 50m, memory: 64Mi }
+          limits: { memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: traefik
+  namespace: ingress
+spec:
+  type: NodePort
+  selector:
+    app: traefik
+  ports:
+  - name: websecure
+    port: 443
+    targetPort: websecure
+    nodePort: 30080

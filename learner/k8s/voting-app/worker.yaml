@@ -1,0 +1,100 @@
+# Worker (.NET): pops votes from Redis ("redis:6379") and upserts them into Postgres ("db:5432").
+#
+# Production choices:
+# - Deployment, not StatefulSet: the worker keeps no data of its own.
+# - 2 replicas spread over nodes: LPOP in Redis is atomic, so two workers never take
+#   the same vote, and votes keep flowing while one is down.
+# - No Service: nothing connects to the worker, it only connects out.
+# - No probes: the worker has no HTTP port or health command. If it crashes, the
+#   container exits and the kubelet restarts it.
+# - Runs as non-root, read-only root filesystem, no capabilities: passes Pod Security "restricted".
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: voting-app
+  labels:
+    app.kubernetes.io/name: worker
+    app.kubernetes.io/component: worker
+    app.kubernetes.io/part-of: voting-app
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: worker
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0                     # always keep 2 workers during a rollout
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: worker
+        app.kubernetes.io/component: worker
+        app.kubernetes.io/part-of: voting-app
+    spec:
+      automountServiceAccountToken: false   # the worker never calls the Kubernetes API
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654                     # the "app" user of the .NET 8+ base images
+        runAsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      # One worker per node where possible, so losing a node never stops both.
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: worker
+      containers:
+      - name: worker
+        # Pin what you run: replace with your own build, or a digest
+        # (docker buildx imagetools inspect dockersamples/examplevotingapp_worker).
+        image: dockersamples/examplevotingapp_worker:latest
+        imagePullPolicy: IfNotPresent
+        env:
+        # No diagnostics IPC socket: needed with a read-only root filesystem.
+        - name: DOTNET_EnableDiagnostics
+          value: "0"
+        # Workstation GC: a small heap that respects the container memory limit.
+        - name: DOTNET_gcServer
+          value: "0"
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            memory: 256Mi                   # no CPU limit: avoids throttling
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 64Mi
+---
+# During node drains and upgrades, keep at least one worker running.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: worker
+  namespace: voting-app
+  labels:
+    app.kubernetes.io/name: worker
+    app.kubernetes.io/part-of: voting-app
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: worker

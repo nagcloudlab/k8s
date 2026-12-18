@@ -1,0 +1,11 @@
+# Pod Security Admission: a label on the namespace decides which Pods the API server accepts.
+#   enforce: reject Pods that break the standard
+#   warn:    accept them, but print a warning
+# Standards: privileged (anything), baseline (no obvious escalation), restricted (hardened).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: psa-demo
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

@@ -1,0 +1,28 @@
+# The same for payments. Its image user "app" is a name, not a number, so runAsUser is set:
+# with runAsNonRoot the kubelet must be able to prove the user is not root.
+# Spring Boot (Tomcat) writes temporary files, so /tmp becomes an emptyDir.
+spec:
+  template:
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+      - name: wait-for-db
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: ["ALL"] }
+      containers:
+      - name: payments
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: ["ALL"] }
+        volumeMounts:
+        - { name: tmp, mountPath: /tmp }
+      volumes:
+      - name: tmp
+        emptyDir: { sizeLimit: 64Mi }

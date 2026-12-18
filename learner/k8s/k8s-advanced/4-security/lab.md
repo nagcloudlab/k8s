@@ -66,7 +66,7 @@ kubectl auth whoami
 - Your kubeconfig holds a client certificate made by KinD. Read it:
 
 ```bash
-kubectl config view --raw -o jsonpath='{.users[?(@.name=="kind-voting")].user.client-certificate-data}' | base64 -d | openssl x509 -noout -subject -issuer -enddate
+kubectl config view --raw -o jsonpath='{.users[?(@.name=="kind-cilium")].user.client-certificate-data}' | base64 -d | openssl x509 -noout -subject -issuer -enddate
 ```
 
 - `CN` = user name, `O` = group. Your group (`kubeadm:cluster-admins`) is bound to `cluster-admin`: you may do everything.

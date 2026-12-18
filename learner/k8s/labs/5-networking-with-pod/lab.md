@@ -7,7 +7,7 @@ Goal: follow traffic through the cluster. Covers:
 - readiness and endpoints
 - an Ingress controller that brings outside traffic to payments by host and path
 
-Builds on: [Lab 4](../4-storage-with-pod/lab.md) (payments on PostgreSQL, notify, the `notify` Service, the headless `payments-db` Service). Next: lab 6 · Security (later).
+Builds on: [Lab 4](../4-storage-with-pod/lab.md) (payments on PostgreSQL, notify, the `notify` Service, the headless `payments-db` Service). Next: [Lab 6 · Security](../6-secure-pod/lab.md).
 
 Time: about 2 hours.
 

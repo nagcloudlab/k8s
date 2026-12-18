@@ -1,0 +1,15 @@
+# Give the whole group payments-devs the built-in ClusterRole "view", but only in namespace payments.
+# A RoleBinding to a ClusterRole = reuse the rules, limit them to one namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: payments-devs-view
+  namespace: payments
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view                          # read almost everything, but not Secrets
+subjects:
+- kind: Group
+  name: payments-devs
+  apiGroup: rbac.authorization.k8s.io

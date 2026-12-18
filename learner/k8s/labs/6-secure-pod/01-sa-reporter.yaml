@@ -1,0 +1,19 @@
+# A ServiceAccount: an identity for Pods, not for people.
+# The Pod below runs as it, so every API call it makes is "system:serviceaccount:payments:reporter".
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: reporter
+  namespace: payments
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: reporter
+  namespace: payments
+spec:
+  serviceAccountName: reporter        # without this line the Pod would be "default"
+  containers:
+  - name: shell
+    image: nicolaka/netshoot:v0.13    # has curl and jq
+    command: ["sleep", "infinity"]

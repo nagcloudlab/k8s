@@ -1,0 +1,10 @@
+# All voting-app objects live in one namespace.
+# Pod Security "restricted" rejects any Pod that runs as root, keeps capabilities or skips seccomp.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: voting-app
+  labels:
+    app.kubernetes.io/part-of: voting-app
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

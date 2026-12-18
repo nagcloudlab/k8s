@@ -1,0 +1,179 @@
+# Redis: the queue between vote (pushes ballots) and worker (pops them into Postgres).
+#
+# Production choices:
+# - StatefulSet + PVC: queued votes survive a Pod restart (AOF persistence).
+# - 1 replica: vote and worker speak plain Redis to one host "redis"; they do not
+#   understand Sentinel/Cluster, so extra replicas would not be used for failover.
+# - noeviction: a queue must never silently drop data when memory is full.
+# - No password (the stock vote/worker images cannot send one), so a NetworkPolicy
+#   lets only vote and worker Pods reach port 6379.
+# - Runs as non-root, read-only root filesystem, no capabilities: passes Pod Security "restricted".
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-config
+  namespace: voting-app
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/component: queue
+    app.kubernetes.io/part-of: voting-app
+data:
+  redis.conf: |
+    bind 0.0.0.0
+    port 6379
+    # No password, so protected mode would refuse every non-local client.
+    # Access is limited by the NetworkPolicy below instead.
+    protected-mode no
+    dir /data
+
+    # Persistence: AOF fsync every second (lose at most ~1s of votes) plus RDB snapshots.
+    appendonly yes
+    appendfsync everysec
+    save 900 1
+    save 300 10
+    save 60 10000
+
+    # Memory: stay below the container limit (256Mi) and never evict queued votes.
+    maxmemory 200mb
+    maxmemory-policy noeviction
+
+    # Disable commands an app never needs and an attacker loves.
+    rename-command FLUSHALL ""
+    rename-command FLUSHDB ""
+    rename-command DEBUG ""
+    rename-command CONFIG ""
+---
+# Headless Service: gives the StatefulSet Pod a stable DNS name (redis-0.redis-headless).
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-headless
+  namespace: voting-app
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/part-of: voting-app
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: redis
+  ports:
+  - name: redis
+    port: 6379
+    targetPort: redis
+---
+# Client Service: vote and worker connect to "redis:6379".
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: voting-app
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/part-of: voting-app
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: redis
+  ports:
+  - name: redis
+    port: 6379
+    targetPort: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: voting-app
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/component: queue
+    app.kubernetes.io/part-of: voting-app
+spec:
+  serviceName: redis-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: redis
+        app.kubernetes.io/component: queue
+        app.kubernetes.io/part-of: voting-app
+      annotations:
+        # Change this value when you edit redis.conf so the Pod restarts with the new config.
+        checksum/config: "v1"
+    spec:
+      automountServiceAccountToken: false   # Redis never calls the Kubernetes API
+      terminationGracePeriodSeconds: 30     # time to flush the AOF on SIGTERM
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999                      # the "redis" user in the official image
+        runAsGroup: 999
+        fsGroup: 999                        # makes the PVC writable by that user
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: redis
+        image: redis:7.4-alpine             # pinned minor version; never :latest
+        imagePullPolicy: IfNotPresent
+        command: ["redis-server", "/etc/redis/redis.conf"]
+        ports:
+        - name: redis
+          containerPort: 6379
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            memory: 256Mi                   # no CPU limit: avoids throttling a latency-sensitive queue
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        # Gives Redis time to replay a large AOF before liveness may kill it.
+        startupProbe:
+          exec:
+            command: ["redis-cli", "ping"]
+          periodSeconds: 5
+          failureThreshold: 30              # up to 150s to start
+        readinessProbe:
+          exec:
+            command: ["redis-cli", "ping"]
+          periodSeconds: 5
+          timeoutSeconds: 2
+          failureThreshold: 3
+        livenessProbe:
+          exec:
+            command: ["redis-cli", "ping"]
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: config
+          mountPath: /etc/redis
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: config
+        configMap:
+          name: redis-config
+      - name: tmp
+        emptyDir:
+          sizeLimit: 64Mi
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        app.kubernetes.io/name: redis
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      # storageClassName omitted: the cluster default (KinD: "standard").
+      resources:
+        requests:
+          storage: 1Gi

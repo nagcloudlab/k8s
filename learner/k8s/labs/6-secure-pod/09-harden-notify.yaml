@@ -1,0 +1,16 @@
+# A patch, not a full Deployment: kubectl patch merges it into deploy/notify (step 7).
+# Containers are matched by name. The notify image's user "node" is uid 1000.
+spec:
+  template:
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+      - name: notify
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: ["ALL"] }

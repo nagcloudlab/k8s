@@ -1,0 +1,46 @@
+# Open exactly the arrows of the payments story, nothing else:
+#   Traefik (namespace ingress) -> payments:8080
+#   payments -> notify:8080
+#   payments -> payments-db:5432
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: traefik-to-payments
+  namespace: payments
+spec:
+  podSelector: { matchLabels: { app: payments } }
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress } }
+      podSelector: { matchLabels: { app: traefik } }      # same list item: both must match
+    ports:
+    - { port: 8080, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: payments-to-notify
+  namespace: payments
+spec:
+  podSelector: { matchLabels: { app: notify } }
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: { matchLabels: { app: payments } }    # Pods in this same namespace
+    ports:
+    - { port: 8080, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: payments-to-db
+  namespace: payments
+spec:
+  podSelector: { matchLabels: { app: payments-db } }
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: { matchLabels: { app: payments } }
+    ports:
+    - { port: 5432, protocol: TCP }

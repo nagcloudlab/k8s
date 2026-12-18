@@ -1,0 +1,25 @@
+# Role: WHAT may be done (verbs on resources), in ONE namespace.
+# RoleBinding: WHO gets the Role (users, groups, ServiceAccounts).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pod-reader
+  namespace: payments
+rules:
+- apiGroups: [""]                     # "" = the core API group (pods, services, secrets...)
+  resources: [pods, pods/log]
+  verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: reporter-reads-pods
+  namespace: payments
+roleRef:                              # cannot be changed later: delete and recreate instead
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pod-reader
+subjects:
+- kind: ServiceAccount
+  name: reporter
+  namespace: payments

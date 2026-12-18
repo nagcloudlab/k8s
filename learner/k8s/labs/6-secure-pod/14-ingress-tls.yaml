@@ -1,0 +1,27 @@
+# Lab 5's host rules, plus a tls section: Traefik serves the certificate from Secret lab-tls
+# for these host names. The Secret must be in the same namespace as the Ingress.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: payments-hosts
+  namespace: payments
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: [payments.lab.local, whoami.lab.local]
+    secretName: lab-tls
+  rules:
+  - host: payments.lab.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service: { name: payments, port: { number: 8080 } }
+  - host: whoami.lab.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service: { name: whoami, port: { number: 8000 } }

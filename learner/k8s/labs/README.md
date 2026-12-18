@@ -26,7 +26,7 @@ Small single-concept demos use small public images instead:
 | [3 · Scheduling](3-schedule-pod/lab.md) | Placement | nodeSelector, node and Pod affinity, topology spread, taints and tolerations, priority and preemption, cordon, drain, PodDisruptionBudget | 90 min |
 | [4 · Storage](4-storage-with-pod/lab.md) | Volumes | emptyDir, hostPath, PV and PVC, StorageClasses, reclaim policies, payments-db StatefulSet, payments on PostgreSQL, projected volumes | 90 min |
 | [5 · Networking](5-networking-with-pod/lab.md) | Services, Ingress | Pod networking, ClusterIP, kube-proxy, DNS, readiness and endpoints, NodePort on 8443, headless, ExternalName, then Ingress with Traefik taking over 8443 | 2 h |
-| 6 · Security | coming later | | |
+| [6 · Security](6-secure-pod/lab.md) | Securing it | ServiceAccounts, RBAC and can-i, a user with a client certificate, Secrets in etcd, securityContext, Pod Security Admission, NetworkPolicies (default deny, then allow), TLS on the Ingress | 2 h |
 | 7 · Helm | coming later | | |
 | 8 · CRDs and operators | coming later | | |
 | 9 · Monitoring | coming later | | |

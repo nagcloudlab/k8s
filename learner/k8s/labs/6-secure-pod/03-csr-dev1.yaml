@@ -1,0 +1,11 @@
+# Ask the cluster's CA to sign dev1's certificate. REQUEST is replaced with the base64 CSR (step 3).
+# The certificate's CN becomes the user name, O becomes a group: dev1, group payments-devs.
+apiVersion: certificates.k8s.io/v1
+kind: CertificateSigningRequest
+metadata:
+  name: dev1
+spec:
+  request: REQUEST
+  signerName: kubernetes.io/kube-apiserver-client
+  expirationSeconds: 86400            # one day is plenty for a lab
+  usages: [client auth]
